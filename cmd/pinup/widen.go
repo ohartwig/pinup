@@ -41,8 +41,8 @@ type widenOutcome struct {
 // case, not the exception.
 //
 // So the run plans again, with every dependency the rules may put in one of
-// those groups looked up as the full scan does (the cache answers, the
-// released package is not asked twice), and the open branches are written
+// those groups looked up past the cache (the released package is not asked
+// twice; see whatif's Bypass for why members are), and the open branches are written
 // with every member. Nothing else changes: other dependencies stay "not
 // the released package", and a member's update named for another branch
 // is held. It is one more plan inside the same job - no pipeline, no

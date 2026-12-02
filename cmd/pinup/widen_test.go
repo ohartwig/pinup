@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ohartwig/pinup/cache"
 	"github.com/ohartwig/pinup/fake/platformfake"
 	"github.com/ohartwig/pinup/git"
 	"github.com/ohartwig/pinup/lookup"
@@ -221,5 +222,52 @@ func TestNarrowedRunHoldsAMemberUpdateOutsideTheOpenBranch(t *testing.T) {
 	}
 	if !held {
 		t.Errorf("the member's major is not held as narrowedRun:\n%s", raw)
+	}
+}
+
+// A member the open branch already carries at a newer version than the
+// cache knows is not stepped back. On 2026-12-02 the fast lane for
+// acme-sitepackage 2.13.104 wrote it to the open group request
+// (website-2022 !2361); its fresh answer then lost a race for the CI cache,
+// and 46 minutes later the fast lane for keyvalue-store 4.10.0 widened to
+// the same group, read the sitepackage's release list from a cache entry
+// fetched before 2.13.104 existed - fresh by the hour's TTL - and rewrote
+// the branch with 2.13.103. The request merged with the older version.
+func TestNarrowedRunDoesNotStepBackAMemberTheBranchCarries(t *testing.T) {
+	work, remote, pf := groupFixture(t, "ole-hartwig-blog:3.27.0", "ole-hartwig-blog:3.27.2")
+	store, err := cache.Open(filepath.Join(t.TempDir(), "cache.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { store.Close() })
+	// Twenty minutes earlier a run looked the group up before 3.27.2 was
+	// released; within the hour's TTL that answer counts as fresh.
+	seed := groupRun(t, pf, "", map[string][]string{
+		"registry.example.org/moselwal/ole-hartwig-blog": {"3.27.0", "3.27.1"},
+		"registry.example.org/moselwal/only-ole-site":    {"3.7.4"},
+		"alpine": {"3.20", "3.21"},
+	})
+	seed.cache, seed.dryRun, seed.now = store, true, seed.now.Add(-20*time.Minute)
+	var out, errw strings.Builder
+	if err := runProject(context.Background(), seed, "", work, "", &out, &errw); err != nil {
+		t.Fatalf("seed run: %v\n%s", err, errw.String())
+	}
+	o := groupRun(t, pf, "moselwal/only-ole-site", map[string][]string{
+		"registry.example.org/moselwal/ole-hartwig-blog": {"3.27.0", "3.27.1", "3.27.2"},
+		"registry.example.org/moselwal/only-ole-site":    {"3.7.4", "3.7.5"},
+		"alpine": {"3.20", "3.21"},
+	})
+	o.cache = store
+	out.Reset()
+	errw.Reset()
+	if err := runProject(context.Background(), o, "", work, "", &out, &errw); err != nil {
+		t.Fatalf("run: %v\n%s", err, errw.String())
+	}
+	got, err := exec.Command("git", "--git-dir", remote, "show", "pinup/first-party-composer:Containerfile").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "ole-hartwig-blog:3.27.2") {
+		t.Errorf("the open group branch stepped a member back:\n%s\n%s%s", got, out.String(), errw.String())
 	}
 }
