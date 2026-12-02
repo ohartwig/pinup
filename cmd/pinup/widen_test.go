@@ -226,9 +226,9 @@ func TestNarrowedRunHoldsAMemberUpdateOutsideTheOpenBranch(t *testing.T) {
 }
 
 // A member the open branch already carries at a newer version than the
-// cache knows is not stepped back. On 2026-12-02 the fast lane for
-// acme-sitepackage 2.13.104 wrote it to the open group request
-// (website-2022 !2361); its fresh answer then lost a race for the CI cache,
+// cache knows is not stepped back. On 2026-12-02 the fast lane for a
+// site package's 2.13.104 wrote it to a site's open group request;
+// its fresh answer then lost a race for the CI cache,
 // and 46 minutes later the fast lane for keyvalue-store 4.10.0 widened to
 // the same group, read the sitepackage's release list from a cache entry
 // fetched before 2.13.104 existed - fresh by the hour's TTL - and rewrote
