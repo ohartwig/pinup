@@ -823,8 +823,8 @@ func (r *whatifRun) lookupAll() error {
 	// already be newer than a cached answer that is still fresh by the
 	// TTL: an earlier fast lane wrote them from its own bypassed lookup,
 	// and that answer need not have reached this job's cache. Read from
-	// the cache, the rewrite stepped a member back (2026-12-02: website-2022
-	// !2361, acme-sitepackage 2.13.104 -> 2.13.103, merged so). So
+	// the cache, the rewrite stepped a member back (2026-12-02: a site package
+	// went 2.13.104 -> 2.13.103 in a group request, merged so). So
 	// every member is asked past the cache as the released package is;
 	// the first consumer of the invocation pays, the others read its
 	// answer, and a registry that fails is a failed member lookup, which
