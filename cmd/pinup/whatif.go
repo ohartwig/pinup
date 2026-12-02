@@ -819,6 +819,19 @@ func (r *whatifRun) lookupAll() error {
 	if o.Package != "" && o.Widen == nil {
 		r.fetcher.Bypass = func(ref lookup.Ref) bool { return ref.Datasource+"|"+ref.PackageName == o.Package }
 	}
+	// The widened run rewrites an open group branch, whose members may
+	// already be newer than a cached answer that is still fresh by the
+	// TTL: an earlier fast lane wrote them from its own bypassed lookup,
+	// and that answer need not have reached this job's cache. Read from
+	// the cache, the rewrite stepped a member back (2026-12-02: website-2022
+	// !2361, acme-sitepackage 2.13.104 -> 2.13.103, merged so). So
+	// every member is asked past the cache as the released package is;
+	// the first consumer of the invocation pays, the others read its
+	// answer, and a registry that fails is a failed member lookup, which
+	// keeps the hold rather than falling back to the older answer.
+	if o.Widen != nil {
+		r.fetcher.Bypass = func(ref lookup.Ref) bool { return r.widened[ref.Datasource+"|"+ref.PackageName] }
+	}
 	// A disabled dependency is not looked up - unless the advisory
 	// database says it is vulnerable, which is checked after the first
 	// round of lookups (a range without a lock is asked about the lowest

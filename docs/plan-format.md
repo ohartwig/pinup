@@ -130,8 +130,10 @@ cache's first-seen record), `securityFix` with the advisory, and:
   package (the fast lane, `--package`) when an open request already
   sits on that branch. Rewritten from the narrowed plan, the branch
   would drop the other members' updates, so the run plans again with
-  every dependency the rules may put in that group looked up as the
-  full scan does, and writes the branch with all of them; every other
+  every dependency the rules may put in that group looked up past the
+  cache, as the released package is - a cached answer can predate a
+  version the open branch already carries, and the rewrite would step
+  that member back - and writes the branch with all of them; every other
   dependency stays skipped. The branch is held with `narrowedRun` only
   when that cannot be trusted - a member's lookup failed or came from
   a stale cache, or the plan failed (the warning says which) - and the
