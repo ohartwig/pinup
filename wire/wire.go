@@ -138,10 +138,12 @@ type DatasourceOptions struct {
 	// WithdrawnImagesScope are the registries or registry paths the list
 	// speaks for even where it names no image (dockerds.WithWithdrawalScope).
 	WithdrawnImagesScope []string
-	// WithdrawnImagesKey verifies the list's detached signature
-	// (<url>.sig); nil takes the list on trust. WithdrawnImagesSignature
-	// says what a missing or failed signature means (dockerds.SignatureMode).
-	WithdrawnImagesKey       *ecdsa.PublicKey
+	// WithdrawnImagesKeys verify the list's detached signature
+	// (<url>.sig), any one of them verifying is enough - the current key
+	// and, during a rotation, the next; none takes the list on trust.
+	// WithdrawnImagesSignature says what a missing or failed signature
+	// means (dockerds.SignatureMode).
+	WithdrawnImagesKeys      []*ecdsa.PublicKey
 	WithdrawnImagesSignature dockerds.SignatureMode
 }
 
@@ -205,7 +207,7 @@ func docker(client *httpx.Client, o DatasourceOptions) *dockerds.Datasource {
 	d := dockerds.New(o.Transport, o.RegistryCredentials)
 	if o.WithdrawnImages != "" && client != nil {
 		d.WithWithdrawals(client, o.WithdrawnImages).WithWithdrawalScope(o.WithdrawnImagesScope).
-			WithWithdrawalSignature(o.WithdrawnImagesKey, o.WithdrawnImagesSignature)
+			WithWithdrawalSignature(o.WithdrawnImagesKeys, o.WithdrawnImagesSignature)
 	}
 	return d
 }

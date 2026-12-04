@@ -47,8 +47,11 @@ package dockerds
 import (
 	"bytes"
 	"context"
+	"crypto"
 	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/sha256"
+	_ "crypto/sha512" // registers SHA-384 and SHA-512 for crypto.Hash
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
@@ -126,11 +129,14 @@ type Datasource struct {
 	listRead   bool
 	listByImg  map[string][]model.Withdrawal
 	listErr    error
-	// listKey verifies the detached signature published beside the list
+	// listKeys verify the detached signature published beside the list
 	// (<url>.sig, a cosign sign-blob signature: base64 of an ECDSA
-	// signature over the SHA-256 of the file); listSig says what a missing
-	// or failed signature means. nil means the list is taken on trust.
-	listKey  *ecdsa.PublicKey
+	// signature over the file's digest, SHA-256 for a P-256 key, SHA-384
+	// for P-384); any one of them verifying is enough, so a key rotation
+	// can carry the current and the next key at once. listSig says what a
+	// missing or failed signature means. No key means the list is taken on
+	// trust.
+	listKeys []*ecdsa.PublicKey
 	listSig  SignatureMode
 	listWarn string
 	// listHosts are the registries the list names images on: the
@@ -175,9 +181,45 @@ const (
 // no schedule, automerge - so who may publish it is the trust question;
 // the signature answers it with the installation's signing key rather
 // than with whoever may write the package (AUD-007).
-func (d *Datasource) WithWithdrawalSignature(key *ecdsa.PublicKey, mode SignatureMode) *Datasource {
-	d.listKey, d.listSig = key, mode
+//
+// Several keys are a rotation: the signature counts when any of them
+// verifies it, so the verifier can accept the next key before the signer
+// moves to it, and the signer flips in one step. nil keys are skipped.
+func (d *Datasource) WithWithdrawalSignature(keys []*ecdsa.PublicKey, mode SignatureMode) *Datasource {
+	d.listKeys = nil
+	for _, k := range keys {
+		if k != nil {
+			d.listKeys = append(d.listKeys, k)
+		}
+	}
+	d.listSig = mode
 	return d
+}
+
+// ParsePublicKeys reads one or more PEM-encoded ECDSA public keys from
+// one text, one after the other, the way a rotation carries the current
+// and the next key in a single variable. Text outside the PEM blocks is
+// ignored; no block at all, or any block that is not an ECDSA public key,
+// is an error.
+func ParsePublicKeys(pemText string) ([]*ecdsa.PublicKey, error) {
+	var keys []*ecdsa.PublicKey
+	rest := []byte(strings.TrimSpace(pemText))
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			break
+		}
+		key, err := publicKeyFromBlock(block)
+		if err != nil {
+			return nil, fmt.Errorf("key %d: %w", len(keys)+1, err)
+		}
+		keys = append(keys, key)
+	}
+	if len(keys) == 0 {
+		return nil, errors.New("not a PEM block")
+	}
+	return keys, nil
 }
 
 // ParsePublicKey reads a PEM-encoded ECDSA public key, the form cosign
@@ -187,6 +229,10 @@ func ParsePublicKey(pemText string) (*ecdsa.PublicKey, error) {
 	if block == nil {
 		return nil, errors.New("not a PEM block")
 	}
+	return publicKeyFromBlock(block)
+}
+
+func publicKeyFromBlock(block *pem.Block) (*ecdsa.PublicKey, error) {
 	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
 	if err != nil {
 		return nil, err
@@ -199,24 +245,56 @@ func ParsePublicKey(pemText string) (*ecdsa.PublicKey, error) {
 }
 
 // verifySignature checks a cosign sign-blob signature (base64 of the
-// ASN.1 ECDSA signature over SHA-256 of the body) against the key.
-func verifySignature(key *ecdsa.PublicKey, body, sig []byte) error {
+// ASN.1 ECDSA signature over the body's digest) against the keys; one
+// key verifying is enough.
+//
+// The digest follows the key's curve, as cosign and AWS KMS pick it: a
+// P-256 key signs SHA-256, a P-384 key SHA-384 (KMS offers ECC_NIST_P384
+// only with ECDSA_SHA_384), a P-521 key SHA-512. Until 2026-12 this was
+// SHA-256 for every key, which no P-384 signature can satisfy: ECDSA
+// truncates a short digest rather than rejecting it, so the mismatch shows
+// as "does not verify", never as an error.
+func verifySignature(keys []*ecdsa.PublicKey, body, sig []byte) error {
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
 	if err != nil {
 		return fmt.Errorf("signature is not base64: %w", err)
 	}
-	sum := sha256.Sum256(body)
-	if !ecdsa.VerifyASN1(key, sum[:], raw) {
+	for _, key := range keys {
+		h, err := hashForCurve(key.Curve)
+		if err != nil {
+			continue
+		}
+		hh := h.New()
+		hh.Write(body)
+		if ecdsa.VerifyASN1(key, hh.Sum(nil), raw) {
+			return nil
+		}
+	}
+	if len(keys) == 1 {
 		return errors.New("signature does not verify against the configured public key")
 	}
-	return nil
+	return fmt.Errorf("signature does not verify against any of the %d configured public keys", len(keys))
+}
+
+// hashForCurve is the digest an ECDSA key of that curve signs: the one
+// cosign's signer and verifier and AWS KMS use for it.
+func hashForCurve(c elliptic.Curve) (crypto.Hash, error) {
+	switch c {
+	case elliptic.P256():
+		return crypto.SHA256, nil
+	case elliptic.P384():
+		return crypto.SHA384, nil
+	case elliptic.P521():
+		return crypto.SHA512, nil
+	}
+	return 0, fmt.Errorf("unsupported curve %v", c.Params().Name)
 }
 
 // checkListSignature fetches and verifies the list's signature once the
 // list itself is read; it returns the error a refusal means, and records
 // a warning instead when the mode says so.
 func (d *Datasource) checkListSignature(ctx context.Context, body []byte) error {
-	if d.listKey == nil || d.listSig == "" || d.listSig == SignatureOff {
+	if len(d.listKeys) == 0 || d.listSig == "" || d.listSig == SignatureOff {
 		return nil
 	}
 	sigURL := d.listURL + ".sig"
@@ -226,7 +304,7 @@ func (d *Datasource) checkListSignature(ctx context.Context, body []byte) error 
 	case err != nil:
 		problem = fmt.Errorf("signature %s: %w", sigURL, err)
 	default:
-		if err := verifySignature(d.listKey, body, resp.Body); err != nil {
+		if err := verifySignature(d.listKeys, body, resp.Body); err != nil {
 			problem = fmt.Errorf("signature %s: %w", sigURL, err)
 		}
 	}

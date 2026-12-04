@@ -369,22 +369,37 @@ func TestWithdrawnImagesSignatureFromEnv(t *testing.T) {
 	}
 	der, _ := x509.MarshalPKIXPublicKey(&priv.PublicKey)
 	pemKey := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+	priv384, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der384, _ := x509.MarshalPKIXPublicKey(&priv384.PublicKey)
+	pemNext := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der384}))
 	for name, tc := range map[string]struct {
 		env      map[string]string
-		wantKey  bool
+		wantKeys int
 		wantMode dockerds.SignatureMode
 		wantErr  string
 	}{
-		"nothing":         {map[string]string{}, false, dockerds.SignatureOff, ""},
-		"pem, default":    {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey}, true, dockerds.SignatureWarn, ""},
-		"env reference":   {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "env://COSIGN_PUBLIC_KEY", "COSIGN_PUBLIC_KEY": pemKey, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, true, dockerds.SignatureRequire, ""},
-		"env unset":       {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "env://NOPE"}, false, "", "not set"},
-		"require, no key": {map[string]string{"PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, false, "", "needs PINUP_WITHDRAWN_IMAGES_PUBKEY"},
-		"bad mode":        {map[string]string{"PINUP_WITHDRAWN_IMAGES_SIGNATURE": "maybe"}, false, "", "none of"},
-		"bad key":         {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "garbage"}, false, "", "PINUP_WITHDRAWN_IMAGES_PUBKEY"},
-		"off with key":    {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "off"}, true, dockerds.SignatureOff, ""},
+		"nothing":      {map[string]string{}, 0, dockerds.SignatureOff, ""},
+		"pem, default": {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey}, 1, dockerds.SignatureWarn, ""},
+		// Rotation: the next key beside the current one, as its own slot or
+		// as a second PEM block in the same value.
+		"next slot":            {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": pemNext, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, 2, dockerds.SignatureRequire, ""},
+		"next slot, env":       {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "env://K", "K": pemKey, "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": "env://K_NEXT", "K_NEXT": pemNext}, 2, dockerds.SignatureWarn, ""},
+		"next slot, env empty": {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": "env://K_NEXT", "K_NEXT": ""}, 1, dockerds.SignatureWarn, ""},
+		"next slot, env unset": {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": "env://K_NEXT"}, 1, dockerds.SignatureWarn, ""},
+		"next slot, bad":       {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": "garbage"}, 0, "", "PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT"},
+		"two blocks":           {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey + pemNext}, 2, dockerds.SignatureWarn, ""},
+		"next only":            {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT": pemNext, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, 1, dockerds.SignatureRequire, ""},
+		"env reference":        {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "env://COSIGN_PUBLIC_KEY", "COSIGN_PUBLIC_KEY": pemKey, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, 1, dockerds.SignatureRequire, ""},
+		"env unset":            {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "env://NOPE"}, 0, "", "not set"},
+		"require, no key":      {map[string]string{"PINUP_WITHDRAWN_IMAGES_SIGNATURE": "require"}, 0, "", "needs PINUP_WITHDRAWN_IMAGES_PUBKEY"},
+		"bad mode":             {map[string]string{"PINUP_WITHDRAWN_IMAGES_SIGNATURE": "maybe"}, 0, "", "none of"},
+		"bad key":              {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": "garbage"}, 0, "", "PINUP_WITHDRAWN_IMAGES_PUBKEY"},
+		"off with key":         {map[string]string{"PINUP_WITHDRAWN_IMAGES_PUBKEY": pemKey, "PINUP_WITHDRAWN_IMAGES_SIGNATURE": "off"}, 1, dockerds.SignatureOff, ""},
 	} {
-		key, mode, err := withdrawnImagesSignature(func(k string) string { return tc.env[k] })
+		keys, mode, err := withdrawnImagesSignature(func(k string) string { return tc.env[k] })
 		if tc.wantErr != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 				t.Errorf("%s: err = %v, want %q", name, err, tc.wantErr)
@@ -395,8 +410,8 @@ func TestWithdrawnImagesSignatureFromEnv(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 			continue
 		}
-		if (key != nil) != tc.wantKey || mode != tc.wantMode {
-			t.Errorf("%s: key=%v mode=%q, want key=%v mode=%q", name, key != nil, mode, tc.wantKey, tc.wantMode)
+		if len(keys) != tc.wantKeys || mode != tc.wantMode {
+			t.Errorf("%s: keys=%d mode=%q, want keys=%d mode=%q", name, len(keys), mode, tc.wantKeys, tc.wantMode)
 		}
 	}
 }

@@ -5,6 +5,7 @@ package dockerds
 
 import (
 	"context"
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -676,6 +677,11 @@ func signList(t *testing.T, body []byte) (*ecdsa.PublicKey, []byte) {
 
 func signedDS(t *testing.T, srv *signedList, key *ecdsa.PublicKey, mode SignatureMode) (*Datasource, lookup.Ref) {
 	t.Helper()
+	return signedDSKeys(t, srv, []*ecdsa.PublicKey{key}, mode)
+}
+
+func signedDSKeys(t *testing.T, srv *signedList, keys []*ecdsa.PublicKey, mode SignatureMode) (*Datasource, lookup.Ref) {
+	t.Helper()
 	registry := &glRegistry{tags: map[string][]string{"devops/images/crowdsec": {"2.8.6", "2.8.9"}}}
 	realm := &glRealm{wantUser: "gitlab-ci-token", wantPass: "glcbt-secret"}
 	rt := harness.NewRefusingTransport(t).
@@ -686,7 +692,7 @@ func signedDS(t *testing.T, srv *signedList, key *ecdsa.PublicKey, mode Signatur
 		return "gitlab-ci-token", "glcbt-secret", registry == "registry.ole-hartwig.eu"
 	}
 	hc := httpx.New(httpx.Options{Transport: rt, Now: func() time.Time { return time.Unix(0, 0) }, Sleep: func(time.Duration) {}})
-	ds := New(rt, creds).WithWithdrawals(hc, "https://lists.example.org/withdrawn-images.json").WithWithdrawalSignature(key, mode)
+	ds := New(rt, creds).WithWithdrawals(hc, "https://lists.example.org/withdrawn-images.json").WithWithdrawalSignature(keys, mode)
 	return ds, lookup.Ref{Datasource: Name, PackageName: "registry.ole-hartwig.eu/devops/images/crowdsec"}
 }
 
@@ -738,6 +744,122 @@ func TestWithdrawnImagesListSignature(t *testing.T) {
 				t.Errorf("the refusal does not name the signature: %q", rs.WithdrawnErr)
 			}
 		})
+	}
+}
+
+// signBlob signs body the way cosign sign-blob does with a KMS key of that
+// curve: AWS KMS offers ECC_NIST_P256 with ECDSA_SHA_256 and ECC_NIST_P384
+// with ECDSA_SHA_384 only, so the digest follows the curve.
+func signBlob(t *testing.T, curve elliptic.Curve, h crypto.Hash, body []byte) (*ecdsa.PublicKey, []byte) {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(curve, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hh := h.New()
+	hh.Write(body)
+	raw, err := ecdsa.SignASN1(rand.Reader, key, hh.Sum(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &key.PublicKey, []byte(base64.StdEncoding.EncodeToString(raw) + "\n")
+}
+
+// A P-384 key signs a SHA-384 digest (KMS ECDSA_SHA_384), and that is
+// what the verifier must hash with: a SHA-256 digest of the same body
+// does not verify under it, and a P-384 key whose signature was made over
+// SHA-256 is refused. The P-256 path stays SHA-256.
+func TestVerifySignatureHashFollowsCurve(t *testing.T) {
+	body := []byte(`{"version":1,"withdrawn":[]}`)
+	p384, sig384 := signBlob(t, elliptic.P384(), crypto.SHA384, body)
+	if err := verifySignature([]*ecdsa.PublicKey{p384}, body, sig384); err != nil {
+		t.Errorf("P-384 over SHA-384: %v", err)
+	}
+	p384wrong, sig384wrong := signBlob(t, elliptic.P384(), crypto.SHA256, body)
+	if err := verifySignature([]*ecdsa.PublicKey{p384wrong}, body, sig384wrong); err == nil {
+		t.Error("a P-384 signature over SHA-256 verified; the verifier does not hash with SHA-384")
+	}
+	p256, sig256 := signBlob(t, elliptic.P256(), crypto.SHA256, body)
+	if err := verifySignature([]*ecdsa.PublicKey{p256}, body, sig256); err != nil {
+		t.Errorf("P-256 over SHA-256: %v", err)
+	}
+	p521, sig521 := signBlob(t, elliptic.P521(), crypto.SHA512, body)
+	if err := verifySignature([]*ecdsa.PublicKey{p521}, body, sig521); err != nil {
+		t.Errorf("P-521 over SHA-512: %v", err)
+	}
+	if err := verifySignature([]*ecdsa.PublicKey{p384}, append([]byte(" "), body...), sig384); err == nil {
+		t.Error("a P-384 signature verified a changed body")
+	}
+}
+
+// A rotation: the verifier holds the current (P-256) and the next (P-384)
+// key. A list signed with either is used without a doubt; one signed with
+// neither is refused under require and doubted under warn.
+func TestWithdrawnImagesListSignatureRotation(t *testing.T) {
+	body := []byte(`{"version":1,"withdrawn":[{"image":"registry.ole-hartwig.eu/devops/images/crowdsec","version":"2.8.6","replacement":"2.8.9","ids":["CVE-1"],"reason":"r","date":"2026-09-29T00:00:00Z","source":"auto"}]}`)
+	current, sigCurrent := signBlob(t, elliptic.P256(), crypto.SHA256, body)
+	next, sigNext := signBlob(t, elliptic.P384(), crypto.SHA384, body)
+	_, sigForeign := signBlob(t, elliptic.P384(), crypto.SHA384, body)
+	both := []*ecdsa.PublicKey{current, next}
+	for name, tc := range map[string]struct {
+		sig          []byte
+		keys         []*ecdsa.PublicKey
+		mode         SignatureMode
+		wantWithdraw bool
+		wantWarn     bool
+		wantErr      bool
+	}{
+		"current key, both held":      {sigCurrent, both, SignatureRequire, true, false, false},
+		"next key, both held":         {sigNext, both, SignatureRequire, true, false, false},
+		"next key, only next held":    {sigNext, []*ecdsa.PublicKey{next}, SignatureRequire, true, false, false},
+		"next key, only current held": {sigNext, []*ecdsa.PublicKey{current}, SignatureRequire, false, false, true},
+		"foreign key, require":        {sigForeign, both, SignatureRequire, false, false, true},
+		"foreign key, warn":           {sigForeign, both, SignatureWarn, true, true, false},
+		"nil key skipped":             {sigNext, []*ecdsa.PublicKey{nil, next}, SignatureRequire, true, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ds, ref := signedDSKeys(t, &signedList{list: listServer{body: body}, sig: tc.sig}, tc.keys, tc.mode)
+			rs, err := ds.Releases(context.Background(), ref)
+			if err != nil {
+				t.Fatalf("the lookup failed: %v", err)
+			}
+			if got := len(rs.Withdrawn) == 1 && len(rs.Releases) == 1; got != tc.wantWithdraw {
+				t.Errorf("withdrawn applied = %v, want %v", got, tc.wantWithdraw)
+			}
+			if (rs.WithdrawnWarn != "") != tc.wantWarn {
+				t.Errorf("WithdrawnWarn = %q, want warn=%v", rs.WithdrawnWarn, tc.wantWarn)
+			}
+			if (rs.WithdrawnErr != "") != tc.wantErr {
+				t.Errorf("WithdrawnErr = %q, want err=%v", rs.WithdrawnErr, tc.wantErr)
+			}
+		})
+	}
+}
+
+// Several keys in one value, one PEM block after the other.
+func TestParsePublicKeys(t *testing.T) {
+	var text string
+	for _, c := range []elliptic.Curve{elliptic.P256(), elliptic.P384()} {
+		key, err := ecdsa.GenerateKey(c, rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, _ := x509.MarshalPKIXPublicKey(&key.PublicKey)
+		text += string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})) + "\n"
+	}
+	keys, err := ParsePublicKeys("  " + text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keys) != 2 || keys[0].Curve != elliptic.P256() || keys[1].Curve != elliptic.P384() {
+		t.Errorf("got %d keys, want P-256 then P-384", len(keys))
+	}
+	if _, err := ParsePublicKeys("not a key"); err == nil {
+		t.Error("garbage parsed as keys")
+	}
+	rsa := "-----BEGIN PUBLIC KEY-----\nMFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8QuKUpRKfFLfRYC9AIKjbJTWit+CqvjWYzvQwECAwEAAQ==\n-----END PUBLIC KEY-----\n"
+	if _, err := ParsePublicKeys(text + rsa); err == nil || !strings.Contains(err.Error(), "key 3") {
+		t.Errorf("an RSA key after two ECDSA keys: %v", err)
 	}
 }
 

@@ -193,11 +193,11 @@ func datasourceOptions(p platformEnv, getenv func(string) string) (wire.Datasour
 				o.WithdrawnImagesScope = append(o.WithdrawnImagesScope, s)
 			}
 		}
-		key, mode, err := withdrawnImagesSignature(getenv)
+		keys, mode, err := withdrawnImagesSignature(getenv)
 		if err != nil {
 			return o, err
 		}
-		o.WithdrawnImagesKey, o.WithdrawnImagesSignature = key, mode
+		o.WithdrawnImagesKeys, o.WithdrawnImagesSignature = keys, mode
 	}
 	if p.Kind != "gitlab" || p.Host == "" || p.Token == "" || p.RegistryHost == "" {
 		return o, nil
@@ -320,34 +320,51 @@ func privateHosts(getenv func(string) string) []string {
 // recorded), require (an unverifiable list is refused), off. Without a
 // key nothing is verified; require without a key is a configuration error
 // rather than a silent pass.
-func withdrawnImagesSignature(getenv func(string) string) (*ecdsa.PublicKey, dockerds.SignatureMode, error) {
+//
+// A key rotation is the second variable, PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT,
+// in the same two forms, or several PEM blocks in either value: the list
+// counts as signed when any of the keys verifies it, so the verifier takes
+// the next key before the signer switches to it. An env:// reference in
+// the NEXT slot that names an empty or unset variable means no next key,
+// not an error: emptying the slot is how a rotation ends.
+func withdrawnImagesSignature(getenv func(string) string) ([]*ecdsa.PublicKey, dockerds.SignatureMode, error) {
 	mode := dockerds.SignatureMode(strings.ToLower(strings.TrimSpace(getenv("PINUP_WITHDRAWN_IMAGES_SIGNATURE"))))
 	switch mode {
 	case "", dockerds.SignatureWarn, dockerds.SignatureRequire, dockerds.SignatureOff:
 	default:
 		return nil, "", fmt.Errorf("PINUP_WITHDRAWN_IMAGES_SIGNATURE: %q is none of warn, require, off", mode)
 	}
-	pemText := getenv("PINUP_WITHDRAWN_IMAGES_PUBKEY")
-	if name, ok := strings.CutPrefix(strings.TrimSpace(pemText), "env://"); ok {
-		pemText = getenv(name)
-		if pemText == "" {
-			return nil, "", fmt.Errorf("PINUP_WITHDRAWN_IMAGES_PUBKEY: env://%s names a variable that is not set", name)
+	var keys []*ecdsa.PublicKey
+	for _, slot := range []struct {
+		name     string
+		optional bool
+	}{{"PINUP_WITHDRAWN_IMAGES_PUBKEY", false}, {"PINUP_WITHDRAWN_IMAGES_PUBKEY_NEXT", true}} {
+		pemText := getenv(slot.name)
+		if ref, ok := strings.CutPrefix(strings.TrimSpace(pemText), "env://"); ok {
+			pemText = getenv(ref)
+			if strings.TrimSpace(pemText) == "" && !slot.optional {
+				return nil, "", fmt.Errorf("%s: env://%s names a variable that is not set", slot.name, ref)
+			}
 		}
+		if strings.TrimSpace(pemText) == "" {
+			continue
+		}
+		parsed, err := dockerds.ParsePublicKeys(pemText)
+		if err != nil {
+			return nil, "", fmt.Errorf("%s: %w", slot.name, err)
+		}
+		keys = append(keys, parsed...)
 	}
-	if strings.TrimSpace(pemText) == "" {
+	if len(keys) == 0 {
 		if mode == dockerds.SignatureRequire {
 			return nil, "", fmt.Errorf("PINUP_WITHDRAWN_IMAGES_SIGNATURE=require needs PINUP_WITHDRAWN_IMAGES_PUBKEY")
 		}
 		return nil, dockerds.SignatureOff, nil
 	}
-	key, err := dockerds.ParsePublicKey(pemText)
-	if err != nil {
-		return nil, "", fmt.Errorf("PINUP_WITHDRAWN_IMAGES_PUBKEY: %w", err)
-	}
 	if mode == "" {
 		mode = dockerds.SignatureWarn
 	}
-	return key, mode, nil
+	return keys, mode, nil
 }
 
 // httpClient builds the one HTTP client every datasource shares. The token
