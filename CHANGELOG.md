@@ -1,3 +1,17 @@
+## [0.72.5](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.72.3...v0.72.5) (2026-12-05)
+
+### :bug: Fixes
+
+* **dockerds:** verify withdrawn-list signatures with the curve's digest and accept a next key ([96e58ed](https://git.ole-hartwig.eu/pinup/pinup/commit/96e58ed68adec095162b33afa838acd4764af38a))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 2b71347 ([2add4a8](https://git.ole-hartwig.eu/pinup/pinup/commit/2add4a80d2542bb703e7a2fcc8d99c94a743d960))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 073bc18 ([e623eef](https://git.ole-hartwig.eu/pinup/pinup/commit/e623eef5944a71b47c6a51c8aacdcba8332955e1))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.4 docker digest to 7106d22 ([f2e12d9](https://git.ole-hartwig.eu/pinup/pinup/commit/f2e12d99fb0a00167b20b9c67a5e0b4890637b45))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to d94165e ([50225b0](https://git.ole-hartwig.eu/pinup/pinup/commit/50225b096ce9afd404b8b40b31dec7611dea7ca4))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.4 docker digest to bcc2667 ([908dae4](https://git.ole-hartwig.eu/pinup/pinup/commit/908dae4326265897dac3ba40ab235daa23f7067b))
+
 ## [0.72.4](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.72.3...v0.72.4) (2026-12-04)
 
 ### :bug: Fixes
