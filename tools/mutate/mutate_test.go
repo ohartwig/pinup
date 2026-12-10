@@ -294,9 +294,9 @@ var mutators = []mutator{
 	{81, "kev", "an exploited CVE's fix sorts by name like any branch", "model/plan.go",
 		"\t\tif fa, fb := fixes(a), fixes(b); fa != fb {", "\t\tif fa, fb := fixes(a), fixes(b); false && fa != fb {", []string{"./model/"}, false, ""},
 	// Majors never automerge, security and KEV fixes included (I-055,
-	// I-237, 2026-10-04): vulnerabilityAlerts.automerge cannot arm one.
+	// I-237, 2026-10-04): vulnerabilityAlerts.automerge alone cannot arm one.
 	{82, "kev", "a major security fix is merged automatically", "cmd/pinup/whatif.go",
-		"\t\t// vulnerabilityAlerts cannot switch it back on.\n\t\tif u.Type == model.UpdateMajor {", "\t\t// vulnerabilityAlerts cannot switch it back on.\n\t\tif false {", []string{"./cmd/pinup/"}, false, ""},
+		"\tcfg[\"automerge\"] = false\n\tu.Evidence = append(u.Evidence, model.Evidence{Kind: \"automerge\", From: \"vulnerabilityAlerts.automerge\", To: \"off\",", "\tu.Evidence = append(u.Evidence, model.Evidence{Kind: \"automerge\", From: \"vulnerabilityAlerts.automerge\", To: \"off\",", []string{"./cmd/pinup/"}, false, ""},
 	// A branch GitLab does not see yet is asked for again (2026-10-04): the
 	// fast lane's bump in pinup-toolchain stalled on the first refusal.
 	{83, "delivery", "a merge request whose branch GitLab does not see yet is given up at once", "platform/gitlab/gitlab.go",
@@ -447,6 +447,11 @@ var mutators = []mutator{
 		"\t\t\tif err == nil && (!ok || (head != \"\" && head != sha)) {", "\t\t\tif err == nil && false {", []string{"./runner/"}, false, ""},
 	{134, "delivery", "a request a concurrent run opened fails the branch", "runner/runner.go",
 		"\t\tif errors.Is(err, publish.ErrAlreadyOpen) {", "\t\tif false {", []string{"./runner/"}, false, ""},
+	// vulnerabilityAlerts.automergeMajor (2026-12-10, caddy-inflight-limit!7
+	// green for 27 days): the opt-in that lets a major security fix keep
+	// the configured automerge.
+	{135, "kev", "vulnerabilityAlerts.automergeMajor is not read", "cmd/pinup/whatif.go",
+		"\t\tif on, _ := va[\"automergeMajor\"].(bool); on {", "\t\tif on, _ := va[\"automergeMajor\"].(bool); false && on {", []string{"./cmd/pinup/"}, false, ""},
 	// Mergeable options combine across layers as Renovate combines them
 	// (2026-11-12): a repository's partial vulnerabilityAlerts dropped the
 	// runner's labels, schedule and automerge; golang!447 repeated them.

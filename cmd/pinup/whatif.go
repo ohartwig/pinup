@@ -1348,6 +1348,36 @@ func applyDepRules(engine *rules.Engine, base map[string]any, d model.Dependency
 	return d
 }
 
+// holdMajorSecurityFix keeps a major security fix - KEV included - from
+// merging on its own, whatever vulnerabilityAlerts.automerge says: a major
+// changes behaviour, and the urgency of the CVE is a reason to open it now
+// (KEV skips the soak and the approval), not to merge it unread. Decided
+// 2026-10-04 (I-055, I-237), in code rather than only in the runner preset.
+//
+// vulnerabilityAlerts.automergeMajor: true is the explicit way back: the
+// fix then keeps the configured automerge, and the evidence says which key
+// armed it. It is pinup's own key and off by default. Added 2026-12-10:
+// ai-ready-platform/platform/caddy-inflight-limit!7, otel/sdk/log v0.22.0
+// to v1.47.0, sat open and green for 27 days waiting for a person.
+func holdMajorSecurityFix(cfg map[string]any, u *model.Update) {
+	if u.Type != model.UpdateMajor {
+		return
+	}
+	if armed, _ := cfg["automerge"].(bool); !armed {
+		return
+	}
+	if va, ok := cfg["vulnerabilityAlerts"].(map[string]any); ok {
+		if on, _ := va["automergeMajor"].(bool); on {
+			u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "on",
+				Note: "armed: vulnerabilityAlerts.automergeMajor lets a major security fix merge on a green pipeline"})
+			return
+		}
+	}
+	cfg["automerge"] = false
+	u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "off",
+		Note: "not armed: a major security fix is opened for review, never merged automatically; vulnerabilityAlerts.automergeMajor: true would let it"})
+}
+
 // applyUpdateRules is the per-update pass: the rules see the update type,
 // and the policy they select decides whether the update is acted on now.
 // Held, not deleted: the plan still says what would have happened and why
@@ -1401,13 +1431,7 @@ func applyUpdateRules(engine *rules.Engine, base map[string]any, u model.Update,
 		// its branch and takes when and how a security fix runs; a major
 		// is opened, never merged on its own, as below.
 		cfg = transitiveSecurityOverlay(cfg)
-		if u.Type == model.UpdateMajor {
-			if armed, _ := cfg["automerge"].(bool); armed {
-				cfg["automerge"] = false
-				u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "off",
-					Note: "not armed: a major security fix is opened for review, never merged automatically"})
-			}
-		}
+		holdMajorSecurityFix(cfg, &u)
 	} else if u.SecurityFix {
 		// Measured: a security fix travels under the vulnerabilityAlerts
 		// object - its own branch topic, the security label, no release
@@ -1418,21 +1442,7 @@ func applyUpdateRules(engine *rules.Engine, base map[string]any, u model.Update,
 		// ^11.5.50" - the manager's bump, not the object's update-lockfile
 		// - so the strategy the pre-lookup rules gave the dependency
 		// stands; the planner already used it to pick the fix.
-		//
-		// A major fix is opened, never merged on its own, whatever
-		// vulnerabilityAlerts.automerge says - KEV included. A major
-		// changes behaviour, and the urgency of the CVE is a reason to
-		// open it now (KEV skips the soak and the approval), not a reason
-		// to merge it unread. Decided 2026-10-04 (I-055, I-237); in code,
-		// not only in the runner preset, so a project's own
-		// vulnerabilityAlerts cannot switch it back on.
-		if u.Type == model.UpdateMajor {
-			if armed, _ := cfg["automerge"].(bool); armed {
-				cfg["automerge"] = false
-				u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "off",
-					Note: "not armed: a major security fix is opened for review, never merged automatically"})
-			}
-		}
+		holdMajorSecurityFix(cfg, &u)
 	}
 	policy := planner.PolicyOf(cfg, func(key string) model.Origin { return origin(res, key) })
 	if res.SkipReason != "" {

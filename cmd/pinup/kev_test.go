@@ -15,6 +15,7 @@ import (
 	"github.com/ohartwig/pinup/kev"
 	"github.com/ohartwig/pinup/model"
 	"github.com/ohartwig/pinup/osv"
+	"github.com/ohartwig/pinup/planner"
 )
 
 // cannedCatalog answers Load from a table; Err makes it fail.
@@ -145,23 +146,32 @@ func TestAnExploitedFixOpensFirstWithoutTheSoak(t *testing.T) {
 // A major security fix is never merged on its own, even when
 // vulnerabilityAlerts.automerge is true and the CVE is in KEV; a minor one
 // keeps the configured automerge. Decided 2026-10-04 (I-055, I-237).
+// vulnerabilityAlerts.automergeMajor: true lets the major keep it too
+// (2026-12-10); false, or a major fix with automerge off, arms nothing.
 func TestAMajorSecurityFixIsNeverAutomerged(t *testing.T) {
+	inKEV := kev.Catalog{"CVE-2026-0001": {CVE: "CVE-2026-0001"}}
 	for _, tc := range []struct {
 		name      string
 		fixed     string
 		catalog   kev.Catalog
+		va        string
 		automerge bool
 	}{
-		{"major, in KEV", "3.0.0", kev.Catalog{"CVE-2026-0001": {CVE: "CVE-2026-0001"}}, false},
-		{"major, not in KEV", "3.0.0", kev.Catalog{}, false},
-		{"minor, in KEV", "2.1.0", kev.Catalog{"CVE-2026-0001": {CVE: "CVE-2026-0001"}}, true},
-		{"minor, not in KEV", "2.1.0", kev.Catalog{}, true},
+		{"major, in KEV", "3.0.0", inKEV, `"automerge": true`, false},
+		{"major, not in KEV", "3.0.0", kev.Catalog{}, `"automerge": true`, false},
+		{"minor, in KEV", "2.1.0", inKEV, `"automerge": true`, true},
+		{"minor, not in KEV", "2.1.0", kev.Catalog{}, `"automerge": true`, true},
+		{"major, in KEV, automergeMajor", "3.0.0", inKEV, `"automerge": true, "automergeMajor": true`, true},
+		{"major, not in KEV, automergeMajor", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true`, true},
+		{"major, automergeMajor false", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": false`, false},
+		{"major, automergeMajor without automerge", "3.0.0", kev.Catalog{}, `"automerge": false, "automergeMajor": true`, false},
+		{"minor, automergeMajor", "2.1.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			os.WriteFile(root+"/composer.json", []byte(`{"name":"acme/site","require":{"zzz/vuln":"2.0.0"}}`), 0o644)
 			os.WriteFile(root+"/renovate.json", []byte(`{"extends": ["local>devops/renovate-runner"], "osvVulnerabilityAlerts": true,
-				"vulnerabilityAlerts": {"enabled": true, "automerge": true, "schedule": ["at any time"], "minimumReleaseAge": null}}`), 0o644)
+				"vulnerabilityAlerts": {"enabled": true, `+tc.va+`, "schedule": ["at any time"], "minimumReleaseAge": null}}`), 0o644)
 			at := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
 			opts := treeOptions(t, root, "development/moselwal/site", at)
 			opts.Datasources["packagist"] = cannedDS{name: "packagist", scheme: "composer", releases: map[string][]string{
@@ -189,6 +199,49 @@ func TestAMajorSecurityFixIsNeverAutomerged(t *testing.T) {
 			}
 			if fix.Automerge != tc.automerge {
 				t.Errorf("automerge %t, want %t", fix.Automerge, tc.automerge)
+			}
+		})
+	}
+}
+
+// Both security paths - the vulnerabilityAlerts overlay and the bump that
+// moves a transitive package - read automergeMajor from the
+// vulnerabilityAlerts object, and the evidence names the key either way.
+func TestHoldMajorSecurityFixReadsAutomergeMajor(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		overlay   func(map[string]any) map[string]any
+		va        map[string]any
+		typ       model.UpdateType
+		automerge bool
+		note      string
+	}{
+		{"overlay, default", func(c map[string]any) map[string]any { return planner.OverlayKey(c, "vulnerabilityAlerts") },
+			map[string]any{"automerge": true}, model.UpdateMajor, false, "not armed"},
+		{"overlay, automergeMajor", func(c map[string]any) map[string]any { return planner.OverlayKey(c, "vulnerabilityAlerts") },
+			map[string]any{"automerge": true, "automergeMajor": true}, model.UpdateMajor, true, "armed: vulnerabilityAlerts.automergeMajor"},
+		{"transitive, default", transitiveSecurityOverlay,
+			map[string]any{"automerge": true}, model.UpdateMajor, false, "not armed"},
+		{"transitive, automergeMajor", transitiveSecurityOverlay,
+			map[string]any{"automerge": true, "automergeMajor": true}, model.UpdateMajor, true, "armed: vulnerabilityAlerts.automergeMajor"},
+		{"minor is left alone", transitiveSecurityOverlay,
+			map[string]any{"automerge": true}, model.UpdateMinor, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := tc.overlay(map[string]any{"automerge": false, "vulnerabilityAlerts": tc.va})
+			u := model.Update{Type: tc.typ}
+			holdMajorSecurityFix(cfg, &u)
+			if got, _ := cfg["automerge"].(bool); got != tc.automerge {
+				t.Errorf("automerge %t, want %t", got, tc.automerge)
+			}
+			if tc.note == "" {
+				if len(u.Evidence) != 0 {
+					t.Errorf("evidence %+v on an update the rule does not touch", u.Evidence)
+				}
+				return
+			}
+			if len(u.Evidence) != 1 || !strings.HasPrefix(u.Evidence[0].Note, tc.note) {
+				t.Errorf("evidence %+v, want a note starting %q", u.Evidence, tc.note)
 			}
 		})
 	}
