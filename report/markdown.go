@@ -90,7 +90,11 @@ func Markdown(p *model.Plan) string {
 		for _, d := range advisories {
 			ids := make([]string, 0, len(d.Advisories))
 			for _, a := range d.Advisories {
-				if !a.Withdrawn {
+				switch {
+				case a.Withdrawn:
+				case a.URL != "":
+					ids = append(ids, "["+a.ID+"]("+a.URL+")")
+				default:
 					ids = append(ids, a.ID)
 				}
 			}

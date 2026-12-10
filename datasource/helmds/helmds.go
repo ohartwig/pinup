@@ -22,6 +22,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -89,7 +90,8 @@ func (d *Datasource) Releases(ctx context.Context, ref lookup.Ref) (*model.Relea
 		// Measured on the excerpt, not on Renovate's own behaviour: the
 		// first (newest) entry's sources[0] wins over home, which wins
 		// over nothing at all.
-		SourceURL: sourceURLOf(versions[0]),
+		SourceURL:  sourceURLOf(versions[0]),
+		SourceURLs: sourceURLsOf(versions[0]),
 	}
 	for _, v := range versions {
 		m, ok := v.(map[string]any)
@@ -125,6 +127,31 @@ func sourceURLOf(v any) string {
 		}
 	}
 	return asString(m["home"])
+}
+
+// sourceURLsOf is every source one chart version entry names: sources in
+// their order, then home, without repeats. A chart's sources often name
+// the application before the chart's own repository, or the other way
+// round (argo-cd: argo-helm, then argo-cd); the advisory lookup asks all
+// of them rather than guess which one publishes.
+func sourceURLsOf(v any) []string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return nil
+	}
+	var out []string
+	add := func(s string) {
+		if s != "" && !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	if sources, ok := m["sources"].([]any); ok {
+		for _, s := range sources {
+			add(asString(s))
+		}
+	}
+	add(asString(m["home"]))
+	return out
 }
 
 func asString(v any) string {

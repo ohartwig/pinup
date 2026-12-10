@@ -6,6 +6,7 @@ package helmds
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -138,6 +139,13 @@ func TestTwoChartsFromOneRepoFetchTheIndexOnce(t *testing.T) {
 	// sources[0] wins over home for the newest entry.
 	if want := "https://github.com/grafana/grafana"; grafana.SourceURL != want {
 		t.Errorf("grafana sourceUrl = %q, want %q", grafana.SourceURL, want)
+	}
+	// Every source, in order, then home: the advisory lookup reads all.
+	if got, want := grafana.SourceURLs, []string{"https://github.com/grafana/grafana", "https://github.com/grafana/helm-charts", "https://grafana.com"}; !slices.Equal(got, want) {
+		t.Errorf("grafana sourceUrls = %q, want %q", got, want)
+	}
+	if got, want := loki.SourceURLs, []string{"https://grafana.github.io/helm-charts"}; !slices.Equal(got, want) {
+		t.Errorf("loki sourceUrls = %q, want %q", got, want)
 	}
 	// No sources on loki's newest entry: home wins.
 	if want := "https://grafana.github.io/helm-charts"; loki.SourceURL != want {

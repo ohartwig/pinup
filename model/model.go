@@ -162,6 +162,13 @@ type Dependency struct {
 	// guesses a mapping from a repository name.
 	OSVPackage   *OSVPackage `json:"osvPackage,omitempty"`
 	OSVPackageBy string      `json:"osvPackageBy,omitempty"`
+	// AdvisoryRepositories are the GitHub repositories ("owner/repo") a
+	// rule says publish this dependency's security advisories
+	// (packageRules[].advisoryRepository); AdvisoryRepositoriesBy names
+	// the rule. Without one, a helm chart's repositories come from its
+	// index's sources and home.
+	AdvisoryRepositories   []string `json:"advisoryRepositories,omitempty"`
+	AdvisoryRepositoriesBy string   `json:"advisoryRepositoriesBy,omitempty"`
 	// AdvisoryCoverage says whether anything would tell the run that this
 	// dependency's current version is vulnerable, and how: an advisory
 	// source was asked, only a withdrawal list speaks for it, or nothing
@@ -213,6 +220,10 @@ type Advisory struct {
 	Severity  string    `json:"severity,omitempty"`
 	Fixed     string    `json:"fixed,omitempty"`
 	Published time.Time `json:"published,omitzero"`
+	// URL is the advisory's own page where its source has one that is not
+	// derivable from the id: a GitHub repository advisory, which no global
+	// database carries.
+	URL string `json:"url,omitempty"`
 	// Withdrawn marks an advisory that is the repository's own withdrawal
 	// of the current version (ReleaseSet.Withdrawn), not a database record.
 	// Fixed is then the replacement.
@@ -325,8 +336,13 @@ type ReleaseSet struct {
 	RegistryURL string    `json:"registryUrl,omitempty"`
 	Releases    []Release `json:"releases"`
 	SourceURL   string    `json:"sourceUrl,omitempty"`
-	FetchedAt   time.Time `json:"fetchedAt,omitzero"`
-	FromCache   bool      `json:"fromCache,omitempty"`
+	// SourceURLs are every place the package's index names for its
+	// source, in its order - a helm chart's sources, then home - where
+	// SourceURL keeps only the first. The GitHub advisory lookup reads
+	// them; nothing else does.
+	SourceURLs []string  `json:"sourceUrls,omitempty"`
+	FetchedAt  time.Time `json:"fetchedAt,omitzero"`
+	FromCache  bool      `json:"fromCache,omitempty"`
 	// Err records a soft failure. A datasource that fails degrades to a plan
 	// warning; it never fails the run for the whole repository.
 	Err string `json:"err,omitempty"`
@@ -356,6 +372,29 @@ type ReleaseSet struct {
 	// whose index carries the package, the installation's image list for
 	// an image on a registry that list names. Empty when none does.
 	WithdrawalList string `json:"withdrawalList,omitempty"`
+}
+
+// LinkedAdvisories names the advisories that carry their own page -
+// GitHub repository advisories, which no database a reader would look an
+// id up in carries - as markdown links with their severity:
+// "[GHSA-jmcf-mrh6-hp33](https://github.com/…) (MEDIUM)". "" when none
+// does; an OSV id needs no link to be found.
+func LinkedAdvisories(advisories []Advisory) string {
+	var parts []string
+	for _, a := range advisories {
+		if a.URL == "" {
+			continue
+		}
+		p := "[" + a.ID + "](" + a.URL + ")"
+		if a.Severity != "" {
+			p += " (" + a.Severity + ")"
+		}
+		if a.Fixed != "" {
+			p += " fixed in " + a.Fixed
+		}
+		parts = append(parts, p)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // OSVPackage names a package in an OSV ecosystem.

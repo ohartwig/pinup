@@ -22,3 +22,20 @@ func TestASecurityLockRefreshNamesItsPackages(t *testing.T) {
 		t.Errorf("noteLinks =\n%q\nwant\n%q", got, want)
 	}
 }
+
+// A chart vendor's repository advisory is in no database a reader would
+// look its id up in: the merge request links it, with its severity and fix.
+// An OSV finding keeps the plain note.
+func TestASecurityFixLinksARepositoryAdvisory(t *testing.T) {
+	u := model.Update{Type: model.UpdateMajor, SecurityFix: true, Dep: model.Dependency{Advisories: []model.Advisory{
+		{ID: "GHSA-jmcf-mrh6-hp33", Severity: "MEDIUM", Fixed: "22.0.0", URL: "https://github.com/grafana-community/helm-charts/security/advisories/GHSA-jmcf-mrh6-hp33"},
+	}}}
+	want := "security fix: [GHSA-jmcf-mrh6-hp33](https://github.com/grafana-community/helm-charts/security/advisories/GHSA-jmcf-mrh6-hp33) (MEDIUM) fixed in 22.0.0"
+	if got := noteLinks(u); got != want {
+		t.Errorf("noteLinks =\n%q\nwant\n%q", got, want)
+	}
+	u.Dep.Advisories = []model.Advisory{{ID: "GHSA-osv", Fixed: "1.0.1"}}
+	if got := noteLinks(u); got != "security fix" {
+		t.Errorf("an OSV finding: noteLinks = %q", got)
+	}
+}
