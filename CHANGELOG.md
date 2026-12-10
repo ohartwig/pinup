@@ -1,3 +1,23 @@
+## [0.73.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.72.5...v0.73.0) (2026-12-10)
+
+### :sparkles: Features
+
+* **security:** vulnerabilityAlerts.automergeMajor lets a major security fix automerge ([37cf0ef](https://git.ole-hartwig.eu/pinup/pinup/commit/37cf0efab814b53607951daf282006e7463a393d))
+
+### :bug: Fixes
+
+* **release:** sign-artifact@4, the major that can sign with P-384 ([8b2dc97](https://git.ole-hartwig.eu/pinup/pinup/commit/8b2dc97b616823e881bcd538082487befc412882))
+* **release:** cosign.pub is the P-384 signing key ([9bbea62](https://git.ole-hartwig.eu/pinup/pinup/commit/9bbea6257938dd91c2bb8c0aaacf47a530d6c1de))
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/golang to v1.27.5 ([b6a762f](https://git.ole-hartwig.eu/pinup/pinup/commit/b6a762fc3a7cdffbd7df6d8f8bd221eabb378c58))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 12c1f64 ([c913e0f](https://git.ole-hartwig.eu/pinup/pinup/commit/c913e0fdcf3188a9622f6e059b071f64f450c566))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 871a40f ([5b57f35](https://git.ole-hartwig.eu/pinup/pinup/commit/5b57f353341560225678f52c28099e58a6d3c010))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 5fc6a39 ([32f905d](https://git.ole-hartwig.eu/pinup/pinup/commit/32f905deafb933dbaeb368f34a66adf47f1171c9))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to b96ca44 ([f2527c0](https://git.ole-hartwig.eu/pinup/pinup/commit/f2527c0d5b2e07faa55664d816cc6b319417aff1))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.4 docker digest to fd32afe ([0ba269f](https://git.ole-hartwig.eu/pinup/pinup/commit/0ba269fabd095d8e4c288b4afc7b2b5d4adc5976))
+
 ## [0.72.5](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.72.3...v0.72.5) (2026-12-05)
 
 ### :bug: Fixes
