@@ -1,3 +1,13 @@
+## [0.74.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.73.0...v0.74.0) (2026-12-10)
+
+### :sparkles: Features
+
+* **security:** read a Helm chart vendor's GitHub repository advisories ([3db831e](https://git.ole-hartwig.eu/pinup/pinup/commit/3db831e4369f1bf9e3732c571eb6d4dae6eb5b5a))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to b96457b ([2c4f135](https://git.ole-hartwig.eu/pinup/pinup/commit/2c4f135897d48befbdbc362d8c0214970c733644))
+
 ## [0.73.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.72.5...v0.73.0) (2026-12-10)
 
 ### :sparkles: Features
