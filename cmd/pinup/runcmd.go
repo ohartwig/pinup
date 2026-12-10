@@ -37,6 +37,7 @@ import (
 	"github.com/ohartwig/pinup/osv"
 	"github.com/ohartwig/pinup/packagistadv"
 	"github.com/ohartwig/pinup/publish"
+	"github.com/ohartwig/pinup/repoadv"
 	"github.com/ohartwig/pinup/report"
 	"github.com/ohartwig/pinup/runner"
 	"github.com/ohartwig/pinup/wire"
@@ -147,6 +148,7 @@ func cmdRun(args []string, out, errw io.Writer) error {
 	}
 	one := &runOptions{
 		private: feed,
+		charts:  &repoadv.Client{HTTP: httpClient(env)},
 		cfgPath: *cfgPath, runnerDefault: runnerDefault, runnerProject: runnerProj, cache: store, cacheTTL: *cacheTTL, cacheTTLOwn: *cacheTTLOwn, ownHosts: splitHosts(*ownHosts), dryRun: *dryRun, env: env, pkg: *pkg,
 		client: httpClient(env), identity: identity, signing: signing, platform: platform, now: now, base: *baseBranch,
 		dashboardTitle: os.Getenv("PINUP_DASHBOARD_TITLE"),
@@ -457,7 +459,10 @@ type runOptions struct {
 	cfgPath       string
 	runnerDefault string
 	// private is the installation's advisory feed (PINUP_PRIVATE_ADVISORIES).
-	private       *osv.PrivateFeed
+	private *osv.PrivateFeed
+	// charts reads GitHub repository advisories for the whole run: a
+	// repository several projects' charts name is read once.
+	charts        *repoadv.Client
 	runnerProject string
 	cache         lookup.Cache
 	cacheTTL      time.Duration
@@ -904,6 +909,9 @@ func planOptions(ctx context.Context, o *runOptions, repo *git.Repo, proj publis
 		cves.Store = kevStore{cache: o.cache, what: "CVE record", warn: func(m string) { fmt.Fprintf(errw, "warning: %s: %s\n", proj.Path, m) }}
 	}
 	opts.Upstream = &upstreamSources{osv: advisories, notes: notes, cves: cves}
+	if o.charts != nil {
+		opts.ChartAdvisories = o.charts
+	}
 	opts.LookPath = exec.LookPath
 	var err error
 	if opts.AllowedCommands, err = allowedCommands(os.Getenv); err != nil {

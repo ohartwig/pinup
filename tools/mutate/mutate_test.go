@@ -452,6 +452,17 @@ var mutators = []mutator{
 	// the configured automerge.
 	{135, "kev", "vulnerabilityAlerts.automergeMajor is not read", "cmd/pinup/whatif.go",
 		"\t\tif on, _ := va[\"automergeMajor\"].(bool); on {", "\t\tif on, _ := va[\"automergeMajor\"].(bool); false && on {", []string{"./cmd/pinup/"}, false, ""},
+	// A chart vendor's GitHub repository advisories (2026-12-10,
+	// grafana-community/helm-charts GHSA-jmcf-mrh6-hp33): neither OSV nor
+	// GitHub's global database has a Helm ecosystem.
+	{136, "advisories", "a chart's repository advisory marks nothing", "cmd/pinup/chartadvisories.go",
+		"\t\t\t\t\tif !vuln.Names(name) {", "\t\t\t\t\tif true || !vuln.Names(name) {", []string{"./cmd/pinup/"}, false, ""},
+	{137, "advisories", "an oci:// chart is not the OCI package an advisory names", "repoadv/repoadv.go",
+		"\tif _, rest, ok := strings.Cut(name, \"://\"); ok {", "\tif _, rest, ok := strings.Cut(name, \"://\"); false && ok {", []string{"./repoadv/"}, false, ""},
+	{138, "advisories", "a vulnerable range's lower bound is ignored", "repoadv/repoadv.go",
+		"\t\tcase \">=\":\n\t\t\tin = c >= 0", "\t\tcase \">=\":\n\t\t\tin = true", []string{"./repoadv/"}, false, ""},
+	{139, "advisories", "a chart's index names only one source", "datasource/helmds/helmds.go",
+		"\t\tSourceURLs: sourceURLsOf(versions[0]),", "\t\tSourceURLs: []string{sourceURLOf(versions[0])},", []string{"./datasource/helmds/"}, false, ""},
 	// Mergeable options combine across layers as Renovate combines them
 	// (2026-11-12): a repository's partial vulnerabilityAlerts dropped the
 	// runner's labels, schedule and automerge; golang!447 repeated them.

@@ -49,6 +49,12 @@ moving a line of anyone's `renovate.json`:
   read the label, the merge request shows the evidence, and the stricter of
   the two labels decides automerge unless a rule says `trustEffective: true`
   - for the chart vendor that raises the major on every release.
+- **Security fixes from more than one source.** OSV, Packagist, the
+  installation's own feed and - for Helm charts, which no advisory database
+  covers - the chart vendor's own GitHub repository advisories. A fix skips
+  the release age and the schedule; a major one opens unarmed unless
+  `vulnerabilityAlerts.automergeMajor` says otherwise. See
+  [advisory sources](docs/advisory-sources.md).
 - **A released tag that moved is not an update.** A digest that no longer
   matches the tag a file pinned means the tag was re-pushed. For `latest` that
   is the tag doing its job; for `v2.10.0` it is a published version rewritten

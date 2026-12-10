@@ -212,6 +212,7 @@ A key not in this table is not read; `migrate` lists it as unsupported.
 | `automergeMajor` | `vulnerabilityAlerts` | `true`: a security fix that is a major update keeps `vulnerabilityAlerts.automerge` instead of being opened unarmed; off by default ([known exploited vulnerabilities](#known-exploited-vulnerabilities)) |
 | `osvEcosystem` | `customDatasources.<name>` | the [OSV ecosystem](https://ossf.github.io/osv-schema/#appendix-ecosystems) this custom datasource's packages belong to, e.g. `"Wolfi"`; with it, `osvVulnerabilityAlerts` asks OSV about them ([advisory coverage](#advisory-coverage)) |
 | `osvPackage` | a rule | `{"ecosystem": "Go", "name": "github.com/aquasecurity/trivy"}`: ask OSV about the matched dependencies as this package, for a pin whose datasource has no advisory ecosystem ([advisory coverage](#mapping-a-pin-to-an-osv-package)) |
+| `advisoryRepository` | a rule | `"grafana-community/helm-charts"` (or a list): the GitHub repositories whose own security advisories name the matched Helm charts; replaces the repositories the chart's index names ([Helm charts](#helm-charts-the-vendors-repository-advisories)) |
 | `releaseNotesAdvisories` | top level | `true`: for a dependency that follows a GitHub repository's tags, read the CVE ids the newer releases' notes name and take each the [CVE List](https://www.cve.org) confirms - published, naming the repository's name as a word in a description, title or affected product, and published after the version in use was released - as an advisory fixed by the lowest release whose note names it. The note alone never counts: whoever controls a release writes its notes, and the release age exists to hold such a release. An id a note at or below the version in use names already is not taken. Off by default; a note or a record that cannot be read is a warning and no fast path (closes the gap OSV leaves for a C project such as ClamAV: on 2026-11-19 OSV had no record for 1.5.5's ten CVEs a day after the release, the CVE List had them within half an hour) |
 | `dropWhenUnchanged` | `postUpgradeTasks` | `true`: a branch whose tasks changed nothing inside their `fileFilters`, while files inside them exist, is not written; a pin bump that moves no lock opens nothing ([tasks](tasks-and-plugins.md#dropping-a-bump-its-tasks-left-unchanged)) |
 | `artifactManifests` | top level | the manifests of what the build shipped - an SBOM, a Trivy report, a module list - whose components are watched for advisories and, where `pin` says how, raised past a fix ([artifact manifests](artifact-manifests.md)) |
@@ -422,6 +423,64 @@ guesses a mapping from a repository name: a pin no rule maps stays
 `no-ecosystem`. An explicit mapping is asked in its ecosystem even where the
 datasource has one of its own. `osvPackage` is pinup's own key: it belongs in
 a `.pinup.*` file or the run's own configuration
+([pinup's own keys and Renovate](#pinups-own-keys-and-renovate)).
+
+### Helm charts: the vendor's repository advisories
+
+Neither OSV nor GitHub's global advisory database has a Helm ecosystem, so
+no database answers for a chart. Chart vendors publish their advisories on
+their own GitHub repository instead (*Security → Advisories*), and those
+name the chart in a machine-readable form: GHSA-jmcf-mrh6-hp33, published by
+`grafana-community/helm-charts` on 2026-12-10 and absent from
+`/advisories`, names `grafana-community.github.io/helm-charts/loki` and
+`ghcr.io/grafana-community/helm-charts/loki`, `< 22.0.0`, patched in
+`22.0.0`. With `osvVulnerabilityAlerts` on, pinup reads them (0.74.0):
+
+- **Which repositories.** The ones a rule names, first:
+
+  ```json
+  "packageRules": [{
+    "matchDatasources": ["helm"],
+    "matchPackageNames": ["falco"],
+    "advisoryRepository": "falcosecurity/charts"
+  }]
+  ```
+
+  Without one, a `helm` dependency is asked at every github.com repository
+  its index names in the newest entry's `sources` and `home`
+  (`https://github.com/argoproj/argo-helm` and
+  `https://github.com/argoproj/argo-cd` for argo-cd; a path below the
+  repository, `…/tree/main/charts/x`, counts as the repository). A chart
+  whose index names only its application's repository, or none, needs the
+  rule: the advisories live where the chart lives. pinup never guesses a
+  repository from a name. The rule also reaches a chart pinned as an OCI
+  reference through `datasource=docker`, which has no index to read.
+- **Which advisories.** A published advisory counts when one of its packages
+  is the dependency under the same name - the chart's repository URL and
+  chart for `helm` (`https://grafana-community.github.io/helm-charts` +
+  `loki`, or `oci://ghcr.io/grafana-community/helm-charts` + `loki`), the
+  package name for any other datasource - compared without scheme
+  (`https://`, `oci://`), trailing slash or case, and its
+  `vulnerable_version_range` (`< 22.0.0`, `>= 1.0.0, < 1.2.3`) covers the
+  version in use. A mirror of the chart under another URL is not matched:
+  its consumers follow the mirror, whose own catalog entry gets the fix.
+- **What it does.** The same as any advisory: the fix is the lowest release
+  at or above `patched_versions` (or, without one, the lowest release the
+  range no longer covers), planned under `vulnerabilityAlerts` with the
+  `[security]` title, its labels, no release age, no schedule, CISA's
+  catalog by the advisory's CVE, `vulnerabilityAlerts.automergeMajor` for a
+  major fix. The merge request, the dashboard line and the plan report link
+  the advisory with its severity; the plan records it in `advisories` with
+  its `url`, the coverage as `github-advisories`. An advisory without a fix
+  release is a finding on the dashboard, without a branch.
+- **Failures.** A repository is read once per run, anonymously or with
+  `GITHUB_COM_TOKEN` (anonymous reads are sixty an hour). One that cannot
+  be read - missing, unreadable, rate-limited - is a warning on the plan and
+  the dashboard, and the chart is planned without its advisories; after a
+  rate limit, the rest of the run asks no further repository.
+
+`advisoryRepository` is pinup's own key: it belongs in a `.pinup.*` file or
+the run's own configuration
 ([pinup's own keys and Renovate](#pinups-own-keys-and-renovate)).
 
 ### Private advisories

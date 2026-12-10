@@ -36,6 +36,7 @@ import (
 	"github.com/ohartwig/pinup/packagistadv"
 	"github.com/ohartwig/pinup/planner"
 	"github.com/ohartwig/pinup/plugin"
+	"github.com/ohartwig/pinup/repoadv"
 	"github.com/ohartwig/pinup/report"
 	"github.com/ohartwig/pinup/rules"
 	"github.com/ohartwig/pinup/versioning"
@@ -110,6 +111,7 @@ func cmdWhatif(args []string, out, errw io.Writer) error {
 	notes := &changelog.Fetcher{Client: client, GitLabURL: env.gitLabURL(), TTL: changelogTTL, Now: now, MaxBody: noteBodyLimit}
 	opts.Changelog = notes
 	opts.Upstream = &upstreamSources{osv: advisories, notes: notes, cves: &cvelist.Client{HTTP: client, Now: now}}
+	opts.ChartAdvisories = &repoadv.Client{HTTP: client}
 	opts.LookPath = exec.LookPath
 	if opts.AllowedCommands, err = allowedCommands(os.Getenv); err != nil {
 		return err
@@ -257,6 +259,10 @@ type whatifOptions struct {
 	// notes name, as the CVE List confirms them (releaseNotesAdvisories).
 	// nil means neither is asked.
 	Upstream *upstreamSources
+	// ChartAdvisories reads the security advisories a GitHub repository
+	// publishes about its Helm charts (osvVulnerabilityAlerts); nil means
+	// no repository is asked.
+	ChartAdvisories chartAdvisoryReader
 	// Analyzers classify what actually changed for an update whose
 	// dependency a rule marked `analyze: true`; nil means no update gets
 	// an effective label. wire supplies them.
@@ -857,6 +863,9 @@ func (r *whatifRun) lookupAll() error {
 		// the database was asked in; its upstream is asked here, before
 		// the exploited marks, which then cover its CVEs as well.
 		plan.Warnings = append(plan.Warnings, checkUpstreamAdvisories(ctx, o.Upstream, r.resolved.Raw, plan.Deps, plan.AdvisoryCoverage, wire.DefaultVersioning(r.datasources), r.releasesOf)...)
+		// A Helm chart has no advisory ecosystem either; its vendor's
+		// GitHub repository advisories name it.
+		plan.Warnings = append(plan.Warnings, checkChartAdvisories(ctx, o.ChartAdvisories, r.resolved.Raw, plan.Deps, plan.AdvisoryCoverage, wire.DefaultVersioning(r.datasources), r.releasesOf)...)
 		plan.Warnings = append(plan.Warnings, markExploited(ctx, o.Exploited, r.now, plan.Deps, r.transitive)...)
 	}
 	// A version its repository withdrew is moved off like an advisory -
@@ -1302,6 +1311,10 @@ func applyDepRules(engine *rules.Engine, base map[string]any, d model.Dependency
 	}
 	if iu, ok := res.Config["ignoreUnstable"].(bool); ok {
 		d.AllowUnstable = !iu
+	}
+	if repos := advisoryRepositories(res.Config["advisoryRepository"]); len(repos) > 0 && len(res.Wrote["advisoryRepository"]) > 0 {
+		d.AdvisoryRepositories = repos
+		d.AdvisoryRepositoriesBy = lastWriter(res, "advisoryRepository")
 	}
 	if m, ok := res.Config["osvPackage"].(map[string]any); ok && len(res.Wrote["osvPackage"]) > 0 {
 		eco, _ := m["ecosystem"].(string)

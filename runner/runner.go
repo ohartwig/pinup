@@ -1189,6 +1189,9 @@ func noteLinks(u model.Update) string {
 	} else if u.SecurityFix {
 		if note := u.Dep.WithdrawnNote(); note != "" {
 			parts = append(parts, "security fix ("+note+")")
+		} else if linked := model.LinkedAdvisories(u.Dep.Advisories); linked != "" {
+			// A repository advisory is found by its page, not its id.
+			parts = append(parts, "security fix: "+linked)
 		} else {
 			parts = append(parts, "security fix")
 		}

@@ -679,6 +679,13 @@ func depLine(d model.Dependency, ups []string) (string, bool) {
 		notable = true
 		line += " — " + d.SkipReason
 	}
+	// An advisory with its own page - a chart vendor's repository
+	// advisory - is linked on its line, fixed or not: no database a
+	// reader would look its id up in carries it.
+	if linked := model.LinkedAdvisories(d.Advisories); linked != "" {
+		notable = true
+		line += " — advisories: " + linked
+	}
 	// A withdrawn current version is said on its line, moved or not.
 	if note := d.WithdrawnNote(); note != "" {
 		notable = true

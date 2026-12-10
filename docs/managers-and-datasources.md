@@ -69,7 +69,7 @@ no version comment (nothing says which release it is), a local action
 | `node-version` | `nodejs.org/dist/index.json` | read once per process |
 | `golang-version` | `go.dev/dl` | the Go toolchain |
 | `go` | the module proxy, or the instance for modules on it | a `go/vN` tag in a subdirectory of a project is resolved through the project's tags |
-| `helm` | a chart repository's `index.yaml` | needs `registryUrls`; the index is fetched once per repository |
+| `helm` | a chart repository's `index.yaml` | needs `registryUrls`; the index is fetched once per repository. The newest entry's `sources` and `home` name the GitHub repositories whose [security advisories](configuration.md#helm-charts-the-vendors-repository-advisories) are read for the chart (0.74.0) |
 | `terraform-provider`, `terraform-module` | the registry protocol (discovery first) | OpenTofu's or HashiCorp's registry; provider hashes for the lock |
 | `git-tags`, `git-refs` | `git ls-remote` | any repository git can reach; `git-refs` for a branch pinned by commit |
 | `custom.*` | what `customDatasources` declares | `defaultRegistryUrlTemplate`, `format`, `transformTemplates`; apk indexes (`custom.wolfi` and the ones `PINUP_APK_VIEWS` names) are served natively from the APKINDEX |

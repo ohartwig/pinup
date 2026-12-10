@@ -77,12 +77,15 @@ word:
 
 | `state` | Meaning |
 |---|---|
-| `advisories` | an advisory source was asked about the current version; `sources` names them (`osv`, `packagist`, `private` - the installation's feed, configuration.md#private-advisories) |
+| `advisories` | an advisory source was asked about the current version; `sources` names them (`osv`, `packagist`, `private` - the installation's feed, configuration.md#private-advisories; `github-advisories` - a chart vendor's repository advisories, configuration.md#helm-charts-the-vendors-repository-advisories) |
 | `withdrawal` | no advisory source has an ecosystem for it, but its publisher's withdrawal list speaks for it: an apk mirror that serves the package publishes `withdrawn.json`, or the installation's image list (`PINUP_WITHDRAWN_IMAGES`) names images on its registry or declares it in `PINUP_WITHDRAWN_IMAGES_SCOPE` |
 | `none` | nothing would say so |
 
 A dependency a rule mapped to an OSV package carries the mapping as
-`osvPackage` (`{"ecosystem", "name"}`) and the rule in `osvPackageBy`.
+`osvPackage` (`{"ecosystem", "name"}`) and the rule in `osvPackageBy`;
+one a rule named advisory repositories for carries them as
+`advisoryRepositories` and the rule in `advisoryRepositoriesBy`. An advisory
+from a GitHub repository carries its page as `url`.
 `reason` says why no advisory source was asked: `no-ecosystem` (the
 datasource has no advisory ecosystem and the configuration names none),
 `other-versioning` (the datasource names one, but this dependency is not

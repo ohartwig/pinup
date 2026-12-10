@@ -191,6 +191,22 @@ func TestWithdrawnVersionIsNamed(t *testing.T) {
 	}
 }
 
+// A chart vendor's repository advisory is linked on the dashboard line and
+// in the plan report's table - fixed or not: without a fix it is the only
+// place the finding shows.
+func TestRepositoryAdvisoryIsLinked(t *testing.T) {
+	const url = "https://github.com/grafana-community/helm-charts/security/advisories/GHSA-jmcf-mrh6-hp33"
+	d := model.Dependency{DepName: "loki", Manager: "regex", File: "charts/catalog.txt", CurrentValue: "21.4.1",
+		Advisories: []model.Advisory{{ID: "GHSA-jmcf-mrh6-hp33", Severity: "MEDIUM", URL: url}}}
+	plan := &model.Plan{Deps: []model.Dependency{d}}
+	if got, want := Dashboard(plan, nil, nil, time.Unix(0, 0)), "advisories: [GHSA-jmcf-mrh6-hp33]("+url+") (MEDIUM)"; !strings.Contains(got, want) {
+		t.Errorf("dashboard does not link the advisory:\n%s", got)
+	}
+	if got, want := Markdown(plan), "[GHSA-jmcf-mrh6-hp33]("+url+")"; !strings.Contains(got, want) {
+		t.Errorf("plan report does not link the advisory:\n%s", got)
+	}
+}
+
 // An exploited CVE is listed first after the problems, with where its fix
 // stands; a major fix says so, a dependency without a fix branch says why,
 // and a plan without a KEV mark has no section.
