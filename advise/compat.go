@@ -377,6 +377,13 @@ func renovateRejects(in *Input) []Finding {
 		}
 	}
 	postUpgrade(in.Layer.Raw["postUpgradeTasks"], model.NoRule)
+	if va, ok := in.Layer.Raw["vulnerabilityAlerts"].(map[string]any); ok {
+		for _, k := range slices.Sorted(maps.Keys(va)) {
+			if PinupOnly.VulnerabilityAlerts[k] {
+				emit(ptr("vulnerabilityAlerts", k), "vulnerabilityAlerts."+k, model.NoRule)
+			}
+		}
+	}
 	for i, rule := range in.ownRules() {
 		for _, k := range slices.Sorted(maps.Keys(rule)) {
 			if PinupOnly.Rule[k] {

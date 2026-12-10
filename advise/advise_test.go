@@ -429,13 +429,14 @@ func TestRenovateRejectsOnlyWhereRenovateReads(t *testing.T) {
 		"postUpgradeTasks": {"commands": ["koh-lock {{{packageFile}}}"], "fileFilters": ["**/koh-lock/**"], "dropWhenUnchanged": true},
 		"customDatasources": {"wolfi": {"defaultRegistryUrlTemplate": "https://x/{{packageName}}", "osvEcosystem": "Wolfi"}},
 		"packageRules": [{"matchDatasources": ["helm"], "analyze": true, "matchEffective": ["patch"], "trustEffective": true,
-			"postUpgradeTasks": {"commands": ["koh-lock {{{packageFile}}}"], "fileFilters": ["**/koh-lock/**"], "dropWhenUnchanged": true}}]}`
+			"postUpgradeTasks": {"commands": ["koh-lock {{{packageFile}}}"], "fileFilters": ["**/koh-lock/**"], "dropWhenUnchanged": true}}],
+		"vulnerabilityAlerts": {"automerge": true, "automergeMajor": true}}`
 	for _, c := range []struct {
 		file string
 		want []string
 	}{
-		{"renovate.json", []string{"/customDatasources/wolfi/osvEcosystem", "/osvTransitiveAlerts", "/packageRules/0/analyze", "/packageRules/0/matchEffective", "/packageRules/0/postUpgradeTasks/dropWhenUnchanged", "/packageRules/0/trustEffective", "/postUpgradeTasks/dropWhenUnchanged", "/prConcurrentLimitIgnoreLabels"}},
-		{".renovaterc.json", []string{"/customDatasources/wolfi/osvEcosystem", "/osvTransitiveAlerts", "/packageRules/0/analyze", "/packageRules/0/matchEffective", "/packageRules/0/postUpgradeTasks/dropWhenUnchanged", "/packageRules/0/trustEffective", "/postUpgradeTasks/dropWhenUnchanged", "/prConcurrentLimitIgnoreLabels"}},
+		{"renovate.json", []string{"/customDatasources/wolfi/osvEcosystem", "/osvTransitiveAlerts", "/packageRules/0/analyze", "/packageRules/0/matchEffective", "/packageRules/0/postUpgradeTasks/dropWhenUnchanged", "/packageRules/0/trustEffective", "/postUpgradeTasks/dropWhenUnchanged", "/prConcurrentLimitIgnoreLabels", "/vulnerabilityAlerts/automergeMajor"}},
+		{".renovaterc.json", []string{"/customDatasources/wolfi/osvEcosystem", "/osvTransitiveAlerts", "/packageRules/0/analyze", "/packageRules/0/matchEffective", "/packageRules/0/postUpgradeTasks/dropWhenUnchanged", "/packageRules/0/trustEffective", "/postUpgradeTasks/dropWhenUnchanged", "/prConcurrentLimitIgnoreLabels", "/vulnerabilityAlerts/automergeMajor"}},
 		{"default.json", nil},
 		{".pinup.json", nil},
 		{"pinup.json", nil},
