@@ -165,7 +165,7 @@ include:
   # Signing the manifest comes from the estate: a detached cosign signature
   # over SHA256SUMS, key in KMS, role over OIDC, verified before the job
   # ends. Same component and same reasoning as S3mail.
-  - component: ${CI_SERVER_HOST}/devops/ci-cd-components/build-provenance/sign-artifact@2
+  - component: ${CI_SERVER_HOST}/devops/ci-cd-components/build-provenance/sign-artifact@4
     inputs:
       stage: release
       artifact-file: SHA256SUMS
