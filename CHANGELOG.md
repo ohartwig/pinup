@@ -1,3 +1,14 @@
+## [0.74.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.0...v0.74.1) (2026-12-11)
+
+### :bug: Fixes
+
+* **deps:** update module go.etcd.io/bbolt to v1.5.1 ([578ee62](https://git.ole-hartwig.eu/pinup/pinup/commit/578ee62e55f34814cc7f023bc87a257bceafe645))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 5211317 ([8700c14](https://git.ole-hartwig.eu/pinup/pinup/commit/8700c1485c0d68580e4c7259dc70fc272cbc06d7))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to d2f9719 ([f586d3f](https://git.ole-hartwig.eu/pinup/pinup/commit/f586d3f25bff38851b3c424581114f203cc7916e))
+
 ## [0.74.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.73.0...v0.74.0) (2026-12-10)
 
 ### :sparkles: Features
