@@ -339,6 +339,9 @@ lint:reuse:
   allow_failure: false
 
 test:go:
+  # User namespaces need seccomp unconfined, which since 2026-12-13 only the
+  # userns runner pool keeps (koh-infra runner/workers.tf).
+  tags: [userns]
   script:
     - go test -race -coverprofile=coverage.out ./...
     - |
@@ -360,6 +363,9 @@ test:go:
 # captures is found here, not by a contributor.
 test:go:public:
   stage: test
+  # User namespaces need seccomp unconfined, which since 2026-12-13 only the
+  # userns runner pool keeps (koh-infra runner/workers.tf).
+  tags: [userns]
   image: ${GO_IMAGE}
   needs: []
   variables:
@@ -373,6 +379,9 @@ test:go:public:
 # git and the full checkout, and runs go test twenty-odd times.
 test:mutation:
   stage: test
+  # User namespaces need seccomp unconfined, which since 2026-12-13 only the
+  # userns runner pool keeps (koh-infra runner/workers.tf).
+  tags: [userns]
   image: ${GO_IMAGE}
   needs: [test:go]
   variables:
@@ -386,8 +395,8 @@ test:mutation:
 # update:pinup run tasks as uid 1000 in pinup-toolchain, and the estate's
 # golden image is the other place pinup executes. The kernel allows the
 # sandbox only because the executor applies no seccomp profile (measured
-# 2026-09-22) - a property of the runner configuration, not a promise - so
-# this is where a hardened executor shows up: red here, before a release
+# 2026-09-22) - since 2026-12-13 only on the userns pool, every other pool
+# runs Docker's default profile - so this is where a hardened executor shows up: red here, before a release
 # ships a pinup that would refuse every task.
 #
 # The binaries are built once and run without the repository: neither image
@@ -407,6 +416,9 @@ test:sandbox:build:
 
 .test:sandbox:
   stage: test
+  # User namespaces need seccomp unconfined, which since 2026-12-13 only the
+  # userns runner pool keeps (koh-infra runner/workers.tf).
+  tags: [userns]
   needs: [test:sandbox:build]
   cache: []
   variables:
@@ -598,8 +610,10 @@ update:pinup:
   # dashboard #1), so the base digest of packaging/Containerfile sat on
   # its 2026-09-22 pin until the image scan on GitHub failed on its
   # ca-certificates-bundle (v0.65.8 to v0.66.0). The runner's scan jobs
-  # pin the same pool.
-  tags: [az1a]
+  # pin the same pool. Since 2026-12-13 that is the userns pool: its tasks
+  # run in the user-namespace sandbox, which needs seccomp unconfined, kept
+  # only there (koh-infra runner/workers.tf). Same zone and egress as az1a.
+  tags: [userns]
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
     - when: never
