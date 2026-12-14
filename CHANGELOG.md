@@ -1,3 +1,17 @@
+## [0.74.2](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.1...v0.74.2) (2026-12-14)
+
+### :repeat: Continuous Integrations
+
+* run the task-sandbox jobs on the userns runner pool ([594f43f](https://git.ole-hartwig.eu/pinup/pinup/commit/594f43f1197002b3564c1c88802fcc6445a9e3bf))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 081fac4 ([d48f80a](https://git.ole-hartwig.eu/pinup/pinup/commit/d48f80ae139710b53578005c92d56852c3afc004))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to f4668ca ([90268b5](https://git.ole-hartwig.eu/pinup/pinup/commit/90268b52b5ca933f24823066d297dd6d150a6050))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 6d78dce ([95e14c7](https://git.ole-hartwig.eu/pinup/pinup/commit/95e14c7b2626f731c9ee5fe6168e6d048ab06a3d))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 80f23b6 ([1f80f29](https://git.ole-hartwig.eu/pinup/pinup/commit/1f80f29fa1e002dd5eefc033cfcf20bfd176142b))
+
+### :repeat: Chores
+
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.4.77-8.5 ([3cb1014](https://git.ole-hartwig.eu/pinup/pinup/commit/3cb101432b6271a08fb8571bcfc62cd7d0d4e349))
+
 ## [0.74.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.0...v0.74.1) (2026-12-11)
 
 ### :bug: Fixes
