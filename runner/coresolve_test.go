@@ -165,3 +165,133 @@ func TestExecuteOpensTheCombinedBranchWhenEachAloneFails(t *testing.T) {
 		t.Errorf("the combined refresh names both: %q", got)
 	}
 }
+
+// A security branch whose refresh changed nothing is stuck: with composer's
+// security blocking off, composer keeps the locked version instead of
+// failing. Stuck security branches in the same directory are combined; one
+// in another directory, and a branch that neither failed nor is stuck, are
+// not (2026-12-15, TYPO3 14.3.14 in an installation with block-insecure off).
+func TestCoResolveCombinesStuckSecurityBranchesOfOneDirectory(t *testing.T) {
+	core := model.Branch{Name: "pinup/packagist-typo3-cms-core-vulnerability", Title: "fix(deps): update dependency typo3/cms-core [security]",
+		UpdateKeys: []string{"core"}, Tasks: []model.Task{composerLock("typo3/cms-core")}, Automerge: true, Labels: []string{"security"}}
+	form := model.Branch{Name: "pinup/packagist-typo3-cms-form-vulnerability", Title: "fix(deps): update dependency typo3/cms-form [security]",
+		UpdateKeys: []string{"form"}, Tasks: []model.Task{composerLock("typo3/cms-form")}, Automerge: true, Labels: []string{"security"}}
+	elsewhere := model.Branch{Name: "pinup/packagist-acme-x-vulnerability", Title: "fix(deps): update dependency acme/x [security]",
+		Tasks: []model.Task{composerLock("acme/x")}}
+	elsewhere.Tasks[0].Dir = "tools"
+
+	got, warnings := coResolve([]pushFailure{
+		{branch: core, stuck: true},
+		{branch: elsewhere, stuck: true},
+		{branch: form, stuck: true},
+	})
+	if len(warnings) != 0 || len(got) != 1 {
+		t.Fatalf("want one combined branch, got %d (%v)", len(got), warnings)
+	}
+	cmd := strings.Join(got[0].Tasks[0].Command, " ")
+	if !strings.HasPrefix(cmd, "composer update typo3/cms-core typo3/cms-form --with-all-dependencies") {
+		t.Errorf("one refresh naming both, nothing of the other directory: %q", cmd)
+	}
+	if !strings.Contains(got[0].Body, "leaves the advised package where it is") {
+		t.Errorf("the description says why: %q", got[0].Body)
+	}
+	if !got[0].Automerge || !slices.Contains(got[0].Labels, "security") {
+		t.Errorf("automerge %v labels %v", got[0].Automerge, got[0].Labels)
+	}
+
+	// One stuck branch alone has nobody to resolve with.
+	if alone, _ := coResolve([]pushFailure{{branch: core, stuck: true}}); len(alone) != 0 {
+		t.Errorf("a single stuck branch: %v", alone)
+	}
+}
+
+// keepingTasks is composer with security blocking off: a refresh that does
+// not name every package of the pinned set keeps the lock as it was.
+type keepingTasks struct {
+	need []string
+	ran  []string
+}
+
+func (r *keepingTasks) Available([]model.Task) error { return nil }
+
+func (r *keepingTasks) Run(_ context.Context, root string, t model.Task) error {
+	r.ran = append(r.ran, strings.Join(t.Command, " "))
+	for _, n := range r.need {
+		if !slices.Contains(t.Command, n) {
+			return nil
+		}
+	}
+	return os.WriteFile(filepath.Join(root, "composer.lock"), []byte("{\"resolved\": true}\n"), 0o644)
+}
+
+// End to end: two security refreshes that change nothing alone are opened
+// as one combined branch in the same run.
+func TestExecuteCombinesSecurityRefreshesThatChangeNothingAlone(t *testing.T) {
+	_, repo := fixture(t)
+	pf := &platformfake.Platform{}
+	o := options(repo, pf)
+	tasks := &keepingTasks{need: []string{"vendor/core", "vendor/form"}}
+	o.Tasks = tasks
+	p := plan(
+		model.Branch{Name: "renovate/core-vulnerability", Title: "fix(deps): update core [security]", UpdateKeys: []string{"composer.json|vendor/core|^14.0"},
+			Tasks: []model.Task{composerLock("vendor/core")}},
+		model.Branch{Name: "renovate/form-vulnerability", Title: "fix(deps): update form [security]", UpdateKeys: []string{"composer.json|vendor/form|^14.0"},
+			Tasks: []model.Task{composerLock("vendor/form")}},
+	)
+	for i := range p.Updates {
+		p.Updates[i].SecurityFix = true
+	}
+	outs, err := Execute(context.Background(), p, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actions := map[string]string{}
+	for _, oc := range outs {
+		actions[oc.Branch] = oc.Action
+	}
+	if actions["renovate/core-vulnerability"] != "unchanged" || actions["renovate/form-vulnerability"] != "unchanged" {
+		t.Errorf("the members alone change nothing: %v", actions)
+	}
+	var combined string
+	for name, a := range actions {
+		if strings.HasPrefix(name, "renovate/co-resolve-") {
+			combined = name
+			if a != "created" {
+				t.Errorf("combined branch %s: %s", name, a)
+			}
+		}
+	}
+	if combined == "" || len(pf.MRs) != 1 {
+		t.Fatalf("no combined merge request: %v, %d MRs", actions, len(pf.MRs))
+	}
+	if got := tasks.ran[len(tasks.ran)-1]; !strings.Contains(got, "vendor/core") || !strings.Contains(got, "vendor/form") {
+		t.Errorf("the combined refresh names both: %q", got)
+	}
+}
+
+// Routine refreshes that change nothing stay unchanged: only a security
+// branch is stuck when its package does not move.
+func TestExecuteLeavesRoutineRefreshesThatChangeNothingAlone(t *testing.T) {
+	_, repo := fixture(t)
+	pf := &platformfake.Platform{}
+	o := options(repo, pf)
+	o.Tasks = &keepingTasks{need: []string{"vendor/core", "vendor/form"}}
+	p := plan(
+		model.Branch{Name: "renovate/core", Title: "fix(deps): update core", UpdateKeys: []string{"composer.json|vendor/core|^14.0"},
+			Tasks: []model.Task{composerLock("vendor/core")}},
+		model.Branch{Name: "renovate/form", Title: "fix(deps): update form", UpdateKeys: []string{"composer.json|vendor/form|^14.0"},
+			Tasks: []model.Task{composerLock("vendor/form")}},
+	)
+	outs, err := Execute(context.Background(), p, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, oc := range outs {
+		if strings.Contains(oc.Branch, "co-resolve") {
+			t.Errorf("routine refreshes were combined: %v", outs)
+		}
+	}
+	if len(pf.MRs) != 0 {
+		t.Errorf("%d merge requests", len(pf.MRs))
+	}
+}
