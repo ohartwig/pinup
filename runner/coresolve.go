@@ -34,6 +34,17 @@ import (
 // tried once more as one branch: the edits of both, one lock refresh naming
 // every package of both. The branch name is derived from the members, so the
 // next run updates the same merge request instead of opening another.
+//
+// A failure is not the only sign. Where the project switches composer's
+// security blocking off (config.audit.block-insecure: false), composer does
+// not refuse the set: it keeps the locked version and the refresh changes
+// nothing. A security branch whose refresh changed nothing is stuck the same
+// way, and its siblings are too. On 2026-12-15 TYPO3 14.3.14 (ten advisories)
+// reached the three installations with blocking on through a combined branch
+// within minutes; the one with blocking off got nine security branches, each
+// "nothing to refresh", because every typo3/cms-* package requires the others
+// at exactly the same version. Stuck security branches in the same directory
+// are tried once more as one branch, as failures that name each other are.
 
 // unresolvable is composer's own sentence for a set it cannot install.
 const unresolvable = "could not be resolved to an installable set of packages"
@@ -47,6 +58,9 @@ var packageName = regexp.MustCompile(`[a-z0-9](?:[_.-]?[a-z0-9]+)*/[a-z0-9](?:(?
 type pushFailure struct {
 	branch model.Branch
 	err    string
+	// stuck marks a security branch whose lock refresh changed nothing:
+	// no error, and the advised package still where it was.
+	stuck bool
 }
 
 // composerRefresh is the composer lock refresh of a branch: the directory,
@@ -83,7 +97,7 @@ func coResolve(failures []pushFailure) ([]model.Branch, []string) {
 	}
 	var ms []member
 	for _, f := range failures {
-		if !strings.Contains(f.err, unresolvable) {
+		if !f.stuck && !strings.Contains(f.err, unresolvable) {
 			continue
 		}
 		dir, names, flags, ok := composerRefresh(f.branch)
@@ -115,6 +129,10 @@ func coResolve(failures []pushFailure) ([]model.Branch, []string) {
 		}
 		for j := range ms {
 			if i == j || ms[i].dir != ms[j].dir {
+				continue
+			}
+			if ms[i].f.stuck && ms[j].f.stuck {
+				parent[find(i)] = find(j)
 				continue
 			}
 			if slices.ContainsFunc(ms[j].names, func(n string) bool { return mentioned[strings.ToLower(n)] }) {
@@ -209,7 +227,11 @@ func coResolve(failures []pushFailure) ([]model.Branch, []string) {
 			Automerge: true,
 		}
 		var body strings.Builder
-		body.WriteString("These updates can only be resolved together; each one alone fails in composer:\n\n")
+		if slices.ContainsFunc(g, func(m member) bool { return m.f.stuck }) {
+			body.WriteString("These updates can only be resolved together; each one alone fails in composer or leaves the advised package where it is:\n\n")
+		} else {
+			body.WriteString("These updates can only be resolved together; each one alone fails in composer:\n\n")
+		}
 		for _, m := range g {
 			fmt.Fprintf(&body, "- %s (%s)\n", m.f.branch.Title, m.f.branch.Name)
 			b.UpdateKeys = append(b.UpdateKeys, m.f.branch.UpdateKeys...)

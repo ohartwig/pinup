@@ -268,7 +268,11 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		if sha == "" && !pushed {
 			// Nothing was pushed and no branch exists: a task-only branch
 			// whose tool found nothing to refresh. Nothing to open, and
-			// the plan says why.
+			// the plan says why. A security branch that ends here did not
+			// lift its package; with its siblings it may (coresolve.go).
+			if security && i < original {
+				unresolved = append(unresolved, pushFailure{branch: planned, stuck: true})
+			}
 			hold(plan, b, model.Block{
 				Reason: model.BlockNothingToRefresh, Org: model.Origin{Source: "config", Rule: model.NoRule},
 				Note: "the lock file is current; the refresh changed nothing",
