@@ -1,3 +1,16 @@
+## [0.74.3](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.2...v0.74.3) (2026-12-15)
+
+### :bug: Fixes
+
+* **runner:** co-resolve security refreshes that change nothing alone ([5a365ae](https://git.ole-hartwig.eu/pinup/pinup/commit/5a365ae4d0d15a7968033f03fa6c293012668809))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 782fd4e ([d761be7](https://git.ole-hartwig.eu/pinup/pinup/commit/d761be70aefc07830ddad2317a1469df5f55f35e))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to d7234c3 ([119eca6](https://git.ole-hartwig.eu/pinup/pinup/commit/119eca6b5d180d805f87d1dcf15c4c5e8c284cf3))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 625c506 ([97364b8](https://git.ole-hartwig.eu/pinup/pinup/commit/97364b87c17f62c04421ca073df31a71686e728a))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to c17489a ([a76e602](https://git.ole-hartwig.eu/pinup/pinup/commit/a76e602dc66e0f21bdea9270ef6163387727e61a))
+
 ## [0.74.2](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.1...v0.74.2) (2026-12-14)
 
 ### :repeat: Continuous Integrations
