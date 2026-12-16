@@ -176,6 +176,19 @@ include:
       rules-config:
         - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
 
+# The GitHub copy is publishing, not releasing: a failed mirror or GitHub
+# release must not take the release back. release:tag-pipeline:settle and
+# :sweep withdraw the tag and the release for any failed job that is not
+# allow_failure, and on 2026-12-15/16 an expired GITHUB_MIRROR_TOKEN withdrew
+# v0.74.3, v0.74.4 and v0.74.5 that way - pinup stayed on v0.74.2 and the
+# golden image's main pointed at a version that no longer existed. Allowed to
+# fail, the job still shows amber on the pipeline and the release stands.
+mirror:github:
+  allow_failure: true
+
+release:github:
+  allow_failure: true
+
 # A superset of the composed list. `build`, `release` and `update` are ours.
 stages:
   - quick
