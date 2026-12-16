@@ -162,6 +162,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 	// once more as one branch (coresolve.go).
 	var unresolved []pushFailure
 	original := len(plan.Branches)
+	order := windowFirst(plan.Branches)
 	extended := false
 	for i := 0; ; i++ {
 		if i == original && !extended {
@@ -175,7 +176,11 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		if i >= len(plan.Branches) {
 			break
 		}
-		b := &plan.Branches[i]
+		at := i
+		if i < original {
+			at = order[i]
+		}
+		b := &plan.Branches[at]
 		// A branch with neither edits nor tasks has nothing to write; a
 		// lock-file maintenance branch has only tasks and still writes.
 		if b.SuppressedBy != "" || (len(b.Edits) == 0 && len(b.Tasks) == 0) {
@@ -1286,4 +1291,33 @@ func union(a, b []string) []string {
 		}
 	}
 	return out
+}
+
+// windowFirst is the order the runner works the planned branches in: those
+// whose schedule restricts creation and is open now first, then the rest, each
+// part in the plan's own order (an exploited fix first, then by name). A
+// window closes and the other branches' does not: when prConcurrentLimit fills
+// up during the run, the updates that could wait for the next run should be
+// the ones held, not those that wait a whole day for their window again
+// (koh-gitops on 2026-12-16: postgres, in a 03:00-05:59 window, held behind ten
+// source bumps). The plan itself keeps its canonical order.
+func windowFirst(branches []model.Branch) []int {
+	order := make([]int, 0, len(branches))
+	for i, b := range branches {
+		if creationWindowOpen(b.Schedule) {
+			order = append(order, i)
+		}
+	}
+	for i, b := range branches {
+		if !creationWindowOpen(b.Schedule) {
+			order = append(order, i)
+		}
+	}
+	return order
+}
+
+// creationWindowOpen says the window restricts when a branch may be created and is
+// open at the plan's clock.
+func creationWindowOpen(w model.Window) bool {
+	return w.Active && w.Expr != "" && w.Expr != "at any time"
 }

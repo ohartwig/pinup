@@ -481,6 +481,48 @@ func TestConcurrentLimitCountsOpenRequests(t *testing.T) {
 	}
 }
 
+// A branch whose schedule is open now takes the last slot before one that
+// could be created at any time: its window closes, the other's does not.
+// koh-gitops on 2026-12-16 held postgres (03:00-05:59) behind ten source bumps
+// and the window passed.
+func TestTheConcurrentLimitServesAnOpenWindowFirst(t *testing.T) {
+	_, repo := fixture(t)
+	pf := &platformfake.Platform{MRs: []publish.MergeRequest{
+		{IID: 1, State: "opened", SourceBranch: "renovate/old-1.x"},
+		{IID: 2, State: "opened", SourceBranch: "renovate/old-2.x"},
+	}}
+	p := plan(
+		model.Branch{Name: "renovate/a", Title: "a", UpdateKeys: []string{"a"}, Edits: []model.Edit{edit("3.20", "3.21")}},
+		model.Branch{Name: "renovate/b", Title: "b", UpdateKeys: []string{"b"}, Edits: []model.Edit{edit("1.26", "1.27")},
+			Schedule: model.Window{Expr: "* 3-5 * * *", Kind: "cron", Active: true}},
+	)
+	o := options(repo, pf)
+	o.ConcurrentLimit = 3
+	outs, err := Execute(context.Background(), p, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if outs[0].Branch != "renovate/b" || outs[0].Action != "created" || outs[1].Branch != "renovate/a" || outs[1].Action != "held" {
+		t.Fatalf("outcomes %+v", outs)
+	}
+	if p.Branches[0].Name != "renovate/a" || p.Branches[0].SuppressedBy != model.BlockConcurrentLimit || p.Branches[1].SuppressedBy != "" {
+		t.Errorf("the plan keeps its order and records the hold on a: %+v", p.Branches)
+	}
+}
+
+// A closed window and "at any time" gain nothing.
+func TestOnlyAnOpenRestrictingWindowComesFirst(t *testing.T) {
+	bs := []model.Branch{
+		{Name: "a"},
+		{Name: "b", Schedule: model.Window{Expr: "at any time", Active: true}},
+		{Name: "c", Schedule: model.Window{Expr: "* 3-5 * * *", Active: false}},
+		{Name: "d", Schedule: model.Window{Expr: "* 3-5 * * *", Active: true}},
+	}
+	if got := windowFirst(bs); !slices.Equal(got, []int{3, 0, 1, 2}) {
+		t.Errorf("order %v", got)
+	}
+}
+
 // A request this run opens is armed once GitLab can arm it, not four hours
 // later: devops/ci-mirrors!317 (2026-09-25) was opened 15 seconds before its
 // pipeline existed, the arming on creation was "not yet", and nothing
