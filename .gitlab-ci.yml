@@ -231,7 +231,7 @@ variables:
   # multi-architecture index (measured 2026-11-18): the tag
   # already named one architecture and the digest names the same one,
   # arm64, which is what every runner of these jobs is.
-  GO_IMAGE: "registry.ole-hartwig.eu/devops/images/golang:1.27.5@sha256:f219cb382dbff76f6484d9ee9d1dd62159bfa442f8a53aff4d523692917b5a58"
+  GO_IMAGE: "registry.ole-hartwig.eu/devops/images/golang:1.27.5@sha256:97ac1dffeb668b4133b74959f09ca580a3294a353771a46c499057a5bf52a11c"
   # update:pinup runs on the toolchain image: gpg for the signature, git,
   # go for the go.sum refresh. The binary it runs is this tree's own, built
   # by build:linux-arm64 - the image's pinup is only a bystander.
