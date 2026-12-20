@@ -1,3 +1,21 @@
+## [0.75.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.6...v0.75.0) (2026-12-20)
+
+### :sparkles: Features
+
+* **security:** vulnerabilityAlerts.automergeMajorDelay waits before a major fix merges ([22e9e15](https://git.ole-hartwig.eu/pinup/pinup/commit/22e9e15b82f9078a807202cab00aa22cf53dc0b6))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to f2c5ead ([d1938a3](https://git.ole-hartwig.eu/pinup/pinup/commit/d1938a3a9b5641e66c54a4c3753b5d8412c50b48))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to de819b2 ([7f5f6d7](https://git.ole-hartwig.eu/pinup/pinup/commit/7f5f6d7db43fc70828628b3701f9ffb958230dc2))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 68e51a1 ([156f648](https://git.ole-hartwig.eu/pinup/pinup/commit/156f648408bbfb2a9d209ab7b4c41cb60bb13a9d))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 300aaa8 ([4686999](https://git.ole-hartwig.eu/pinup/pinup/commit/468699967634eac69cab73e0db413813c9fe4792))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 6db4fad ([c44ce3c](https://git.ole-hartwig.eu/pinup/pinup/commit/c44ce3cbb4ee5fe90366ea8be87423a4b07b19bf))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 306b40a ([3d16c70](https://git.ole-hartwig.eu/pinup/pinup/commit/3d16c70afb04ae595b867499e8f7a5418f42a42a))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 339660e ([a89a986](https://git.ole-hartwig.eu/pinup/pinup/commit/a89a986e7b3f88eceeb201a8b8b76c629db0ebe9))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 97ac1df ([ce7da14](https://git.ole-hartwig.eu/pinup/pinup/commit/ce7da14631b72015d486da67f8b2bba39f7bcd40))
+* GitHub mirror and release take their token from OpenBao ([11ef8dd](https://git.ole-hartwig.eu/pinup/pinup/commit/11ef8dd66a6d991d0a8a54d277d9ee228874ff99))
+
 ## [0.74.6](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.2...v0.74.6) (2026-12-16)
 
 ### :bug: Fixes
