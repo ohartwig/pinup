@@ -90,3 +90,37 @@ func TestJudgeMergeWindowSaysWhetherItIsOpenAndWhenItOpens(t *testing.T) {
 		t.Errorf("at 05:18 Berlin: %+v", b.MergeWindow)
 	}
 }
+
+// A branch takes the longest merge delay its members bring, and none when
+// it does not automerge. A delay that does not parse wins over any, so the
+// runner sees it and withholds the merge.
+func TestComposeCarriesTheLongestMergeDelayOnAnAutomergingBranch(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		delays    []string
+		automerge bool
+		want      string
+	}{
+		{"one member", []string{"2 hours"}, true, "2 hours"},
+		{"a member without", []string{"", "2 hours"}, true, "2 hours"},
+		{"the longest", []string{"2 hours", "3 hours", "30 minutes"}, true, "3 hours"},
+		{"unreadable wins", []string{"2 hours", "soon", "3 hours"}, true, "soon"},
+		{"no automerge, no delay", []string{"2 hours"}, false, ""},
+		{"none", []string{"", ""}, true, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var named []Named
+			for i, d := range tc.delays {
+				named = append(named, Named{Update: model.Update{DepKey: string(rune('a' + i)), NewValue: "3.0.0", SecurityFix: true},
+					Branch: "pinup/security", Prefix: "pinup/", Title: "security", Automerge: tc.automerge, MergeDelay: d})
+			}
+			branches, err := Compose(named)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := branches[0].MergeDelay; got != tc.want {
+				t.Errorf("merge delay %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

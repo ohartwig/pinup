@@ -210,6 +210,7 @@ A key not in this table is not read; `migrate` lists it as unsupported.
 | `matchEffective` | a rule | match the analyzer's label: `patch`, `minor`, `major`, `breaking-values`; never fires while the label is unknown |
 | `trustEffective` | a rule | let an automerge a `matchEffective` rule switched on stand although the declared label is stricter; without it the stricter label wins |
 | `automergeMajor` | `vulnerabilityAlerts` | `true`: a security fix that is a major update keeps `vulnerabilityAlerts.automerge` instead of being opened unarmed; off by default ([known exploited vulnerabilities](#known-exploited-vulnerabilities)) |
+| `automergeMajorDelay` | `vulnerabilityAlerts` | `"2 hours"` (`minimumReleaseAge`'s form): under `automergeMajor`, a major security fix opens at once but merges no sooner than this long after its merge request opened; minor, patch and every other update are unaffected. Unset, `null` or `"0"`: no wait. A value that is not an age arms nothing ([a wait before a major security fix merges](#a-wait-before-a-major-security-fix-merges)) |
 | `osvEcosystem` | `customDatasources.<name>` | the [OSV ecosystem](https://ossf.github.io/osv-schema/#appendix-ecosystems) this custom datasource's packages belong to, e.g. `"Wolfi"`; with it, `osvVulnerabilityAlerts` asks OSV about them ([advisory coverage](#advisory-coverage)) |
 | `osvPackage` | a rule | `{"ecosystem": "Go", "name": "github.com/aquasecurity/trivy"}`: ask OSV about the matched dependencies as this package, for a pin whose datasource has no advisory ecosystem ([advisory coverage](#mapping-a-pin-to-an-osv-package)) |
 | `advisoryRepository` | a rule | `"grafana-community/helm-charts"` (or a list): the GitHub repositories whose own security advisories name the matched Helm charts; replaces the repositories the chart's index names ([Helm charts](#helm-charts-the-vendors-repository-advisories)) |
@@ -225,7 +226,7 @@ the key, the whole file. Measured with `renovate-config-validator` 43.204.0
 `automergeDirect` and `prConcurrentLimitIgnoreLabels`, is an *"Invalid
 configuration option"*; `osvEcosystem` inside a custom datasource is *"key
 is not allowed"*, and so, by the same rule, are `dropWhenUnchanged` inside
-`postUpgradeTasks` and `automergeMajor` inside `vulnerabilityAlerts`.
+`postUpgradeTasks` and `automergeMajor` (and `automergeMajorDelay`) inside `vulnerabilityAlerts`.
 
 So a pinup-only key belongs in a file Renovate never reads:
 
@@ -357,6 +358,28 @@ alone - set it where the pipelines are what you trust a major to. Added in
 2026-12 after a green major fix (`go.opentelemetry.io/otel/sdk/log` v0.22.0 to
 v1.47.0) waited 27 days for a person. A dependency whose exploited CVE has no
 fix release is listed in the same section with the reason.
+
+### A wait before a major security fix merges
+
+**`vulnerabilityAlerts.automergeMajorDelay`** (pinup's own, unset by
+default) makes a major security fix that `automergeMajor` arms wait before
+it merges: `"2 hours"` opens the merge request at once, as before, and
+merges it on a green pipeline no sooner than two hours after the request
+was created - KEV included. A minor, patch, digest or lock refresh fix, and
+every routine update, is not affected. The wait is measured from the
+request's creation on the platform, not from the release: an advisory often
+names a fix released weeks earlier, so a release age would rarely hold
+anything; the point is that a person sees the request open before it lands.
+
+The request is not armed until then - merge-when-pipeline-succeeds would
+merge it on its first green pipeline - and the run's line and the
+[arm watch](commands.md#arm-watch) say `automerge deferred: waits 2h0m0s
+after the merge request opened; merges from <time>`. The hidden marker
+carries the wait (`<!-- pinup:automerge direct delay=2h0m0s -->`), so the
+arm watch judges it without the configuration and arms the request on its
+first pass after the wait, at most ten minutes later. A delay that is not an
+age keeps the fix unarmed, and its evidence says why. Decided 2026-12-20:
+majors wait two hours, everything else merges as before.
 
 Two things the catalog does not override: a project's own release age (the
 next section), because the package manager would refuse the fix, and the

@@ -51,10 +51,40 @@ func windowOpen(w model.Window, now time.Time) (bool, time.Time, error) {
 	return false, s.NextOpen(now), nil
 }
 
+// A merge delay (model.Branch.MergeDelay) is the other wait an automerge
+// can take: a fixed time after the request opened, before which it is
+// neither merged nor armed - merge-when-pipeline-succeeds armed at once
+// would merge on the first green pipeline. The run and the arm watch both
+// measure it from the platform's creation time of the request, so it
+// needs no state beyond the marker's "delay=" (delayFrom). Once it has
+// passed, the request is armed like any other; the arm watch does that on
+// its next pass, within ten minutes. Added 2026-12-20 for a major
+// security fix (vulnerabilityAlerts.automergeMajorDelay, I-055): it
+// merges on a green pipeline, but not before somebody had two hours to see
+// it open.
+
+// delayFrom is the moment a request opened at opened may merge after
+// delay; zero when there is no delay.
+func delayFrom(opened time.Time, delay time.Duration) time.Time {
+	if delay <= 0 {
+		return time.Time{}
+	}
+	return opened.Add(delay)
+}
+
+// delayDeferral is the line said when a merge waits for its delay.
+func delayDeferral(delay time.Duration, notBefore time.Time) string {
+	return fmt.Sprintf("automerge deferred: waits %s after the merge request opened; merges from %s", delay, notBefore.UTC().Format("2006-01-02 15:04 MST"))
+}
+
 // armDecision says whether the run arms automerge on a request that wants
 // it, and the note it logs when the merge is deferred. watch is
-// Options.MergeWatch.
-func armDecision(w model.Window, now time.Time, watch bool) (bool, string, error) {
+// Options.MergeWatch. notBefore is when the request's merge delay ends
+// (delayFrom); zero is none.
+func armDecision(w model.Window, delay time.Duration, notBefore, now time.Time, watch bool) (bool, string, error) {
+	if !notBefore.IsZero() && now.Before(notBefore) {
+		return false, delayDeferral(delay, notBefore), nil
+	}
 	if len(w.Raw) == 0 {
 		return true, "", nil
 	}

@@ -53,7 +53,8 @@ moving a line of anyone's `renovate.json`:
   installation's own feed and - for Helm charts, which no advisory database
   covers - the chart vendor's own GitHub repository advisories. A fix skips
   the release age and the schedule; a major one opens unarmed unless
-  `vulnerabilityAlerts.automergeMajor` says otherwise. See
+  `vulnerabilityAlerts.automergeMajor` says otherwise, and
+  `vulnerabilityAlerts.automergeMajorDelay` can make it wait after it opens. See
   [advisory sources](docs/advisory-sources.md).
 - **A released tag that moved is not an update.** A digest that no longer
   matches the tag a file pinned means the tag was re-pushed. For `latest` that

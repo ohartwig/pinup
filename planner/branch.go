@@ -155,6 +155,10 @@ type Named struct {
 	// caller knows whether automergeSchedule was configured at all. Empty
 	// means the merge waits for no window.
 	MergeSchedule []string
+	// MergeDelay is the wait after the request opens before an automerge
+	// of this update may happen (model.Branch.MergeDelay); the caller
+	// sets it. Empty means none.
+	MergeDelay string
 }
 
 // Name renders the branch name and commit message for one update from the
@@ -362,6 +366,22 @@ func JudgeMergeWindow(b *model.Branch, now time.Time) error {
 		b.MergeWindow.NextOpen = s.NextOpen(now).UTC()
 	}
 	return nil
+}
+
+// LongerDelay reports whether the wait a is longer than b, both in
+// minimumReleaseAge's form. A wait that does not parse counts as longer
+// than any: it reaches the runner, which withholds the merge and says why,
+// rather than vanishing behind a shorter one.
+func LongerDelay(a, b string) bool {
+	if a == "" {
+		return false
+	}
+	da, errA := ParseAge(a)
+	if errA != nil {
+		return true
+	}
+	db, errB := ParseAge(b)
+	return errB == nil && da > db
 }
 
 // mergeWindowOf compiles a member's merge window for the branch.
@@ -576,6 +596,10 @@ func Compose(named []Named) ([]model.Branch, error) {
 			}
 			m.branch.MergeWindow = w
 		}
+		// The longest wait a member brings holds the whole merge.
+		if LongerDelay(n.MergeDelay, m.branch.MergeDelay) {
+			m.branch.MergeDelay = n.MergeDelay
+		}
 		if n.AutomergeDirect != nil && !*n.AutomergeDirect {
 			off := false
 			m.branch.AutomergeDirect = &off
@@ -638,6 +662,11 @@ func Compose(named []Named) ([]model.Branch, error) {
 		// hold the fix's merge as its schedule held the fix's creation.
 		if !m.branch.Automerge || carriesSecurityFix(m.members) {
 			m.branch.MergeWindow = model.Window{}
+		}
+		// A wait before the merge is a wait before an automerge; a branch
+		// that does not automerge has none to report.
+		if !m.branch.Automerge {
+			m.branch.MergeDelay = ""
 		}
 		out = append(out, *m.branch)
 	}

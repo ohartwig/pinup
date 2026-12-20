@@ -315,6 +315,14 @@ window the request is `deferred`, and an arm the bot set on it is taken back
 pipeline has succeeded and GitLab calls it mergeable. See
 [the merge window](configuration.md#when-the-merge-happens-the-merge-window).
 
+A request whose merge waits a fixed time after it opened - a major security
+fix under `vulnerabilityAlerts.automergeMajorDelay` - carries
+`delay=<duration>` in the marker, `<!-- pinup:automerge direct delay=2h0m0s -->`,
+and the watch counts it from the request's creation time: before it has
+passed the request is `deferred` and an arm the bot set is taken back; after,
+it is armed like any other. See
+[a wait before a major security fix merges](configuration.md#a-wait-before-a-major-security-fix-merges).
+
 ## shadow
 
 Compare plan reports with the merge requests another tool (or a previous

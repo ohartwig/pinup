@@ -246,3 +246,102 @@ func TestHoldMajorSecurityFixReadsAutomergeMajor(t *testing.T) {
 		})
 	}
 }
+
+// vulnerabilityAlerts.automergeMajorDelay holds the merge of an automerging
+// major security fix for that long after its request opens, KEV included;
+// a minor or patch fix keeps merging at once, and a delay that is not an
+// age arms nothing. Owner decision 2026-12-20 (I-055): majors wait two
+// hours, everything else as before.
+func TestAMajorSecurityFixWaitsForItsMergeDelay(t *testing.T) {
+	inKEV := kev.Catalog{"CVE-2026-0001": {CVE: "CVE-2026-0001"}}
+	const withDelay = `"automerge": true, "automergeMajor": true, "automergeMajorDelay": "2 hours"`
+	for _, tc := range []struct {
+		name      string
+		fixed     string
+		catalog   kev.Catalog
+		va        string
+		automerge bool
+		delay     string
+	}{
+		{"major", "3.0.0", kev.Catalog{}, withDelay, true, "2 hours"},
+		{"major, in KEV", "3.0.0", inKEV, withDelay, true, "2 hours"},
+		{"minor", "2.1.0", kev.Catalog{}, withDelay, true, ""},
+		{"patch, in KEV", "2.0.1", inKEV, withDelay, true, ""},
+		{"major, no delay set", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true`, true, ""},
+		{"major, delay 0", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true, "automergeMajorDelay": "0"`, true, ""},
+		{"major, delay without automergeMajor", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajorDelay": "2 hours"`, false, ""},
+		{"major, delay that is not an age", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true, "automergeMajorDelay": "soon"`, false, ""},
+		{"major, delay that is a number", "3.0.0", kev.Catalog{}, `"automerge": true, "automergeMajor": true, "automergeMajorDelay": 2`, false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			os.WriteFile(root+"/composer.json", []byte(`{"name":"acme/site","require":{"zzz/vuln":"2.0.0"}}`), 0o644)
+			os.WriteFile(root+"/renovate.json", []byte(`{"extends": ["local>devops/renovate-runner"], "osvVulnerabilityAlerts": true,
+				"vulnerabilityAlerts": {"enabled": true, `+tc.va+`, "schedule": ["at any time"], "minimumReleaseAge": null}}`), 0o644)
+			at := time.Date(2026, 8, 2, 12, 0, 0, 0, time.UTC)
+			opts := treeOptions(t, root, "development/moselwal/site", at)
+			opts.Datasources["packagist"] = cannedDS{name: "packagist", scheme: "composer", releases: map[string][]string{
+				"zzz/vuln": {"2.0.0", tc.fixed},
+			}}
+			opts.Advisories = &askedAdvisories{answers: map[string][]osv.Advisory{
+				"zzz/vuln": {{ID: "GHSA-test-kev0-0001", Aliases: []string{"CVE-2026-0001"}, Fixed: tc.fixed}},
+			}}
+			opts.Exploited = &cannedCatalog{Cat: tc.catalog}
+			plan, err := whatif(context.Background(), opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fix *model.Branch
+			for i := range plan.Branches {
+				if strings.Contains(plan.Branches[i].Name, "zzz") {
+					fix = &plan.Branches[i]
+				}
+			}
+			if fix == nil {
+				t.Fatalf("no fix branch: %+v", plan.Branches)
+			}
+			if fix.SuppressedBy != "" {
+				t.Fatalf("fix held by %q; the delay holds the merge, never the request", fix.SuppressedBy)
+			}
+			if fix.Automerge != tc.automerge || fix.MergeDelay != tc.delay {
+				t.Errorf("automerge %t, delay %q; want %t, %q", fix.Automerge, fix.MergeDelay, tc.automerge, tc.delay)
+			}
+		})
+	}
+}
+
+// The evidence names the delay where one applies and the reason where a
+// delay nobody can read kept the fix unarmed.
+func TestHoldMajorSecurityFixNamesTheDelay(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		delay     any
+		automerge bool
+		note      string
+	}{
+		{"two hours", "2 hours", true, "no sooner than 2 hours after its merge request opens"},
+		{"not an age", "soon", false, "not armed: vulnerabilityAlerts.automergeMajorDelay does not parse"},
+		{"not a string", 2.0, false, "not armed: vulnerabilityAlerts.automergeMajorDelay is 2"},
+		{"null", nil, true, "armed: vulnerabilityAlerts.automergeMajor lets a major security fix merge on a green pipeline"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := planner.OverlayKey(map[string]any{"automerge": false, "vulnerabilityAlerts": map[string]any{
+				"automerge": true, "automergeMajor": true, "automergeMajorDelay": tc.delay}}, "vulnerabilityAlerts")
+			u := model.Update{Type: model.UpdateMajor, SecurityFix: true}
+			holdMajorSecurityFix(cfg, &u)
+			if got, _ := cfg["automerge"].(bool); got != tc.automerge {
+				t.Errorf("automerge %t, want %t", got, tc.automerge)
+			}
+			if len(u.Evidence) != 1 || !strings.Contains(u.Evidence[0].Note, tc.note) {
+				t.Errorf("evidence %+v, want a note containing %q", u.Evidence, tc.note)
+			}
+			want := ""
+			if tc.automerge && tc.delay != nil {
+				want = "2 hours"
+			}
+			if got := majorSecurityMergeDelay(cfg, u); got != want {
+				t.Errorf("delay %q, want %q", got, want)
+			}
+		})
+	}
+}

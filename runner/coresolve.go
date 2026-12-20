@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/ohartwig/pinup/model"
+	"github.com/ohartwig/pinup/planner"
 )
 
 // Co-resolution: composer branches that can only be resolved together.
@@ -245,6 +246,10 @@ func coResolve(failures []pushFailure) ([]model.Branch, []string) {
 			// held the member.
 			if len(b.MergeWindow.Raw) == 0 {
 				b.MergeWindow = m.f.branch.MergeWindow
+			}
+			// So does the longest wait after the request opens.
+			if planner.LongerDelay(m.f.branch.MergeDelay, b.MergeDelay) {
+				b.MergeDelay = m.f.branch.MergeDelay
 			}
 		}
 		b.CommitBody = strings.TrimSpace(body.String())
