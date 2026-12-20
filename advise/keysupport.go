@@ -76,5 +76,5 @@ var PinupOnly = struct {
 	Rule:                map[string]bool{"analyze": true, "matchEffective": true, "trustEffective": true, "automergeDirect": true, "osvPackage": true, "advisoryRepository": true},
 	Datasource:          map[string]bool{"osvEcosystem": true},
 	PostUpgradeTasks:    map[string]bool{"dropWhenUnchanged": true},
-	VulnerabilityAlerts: map[string]bool{"automergeMajor": true},
+	VulnerabilityAlerts: map[string]bool{"automergeMajor": true, "automergeMajorDelay": true},
 }

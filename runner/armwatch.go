@@ -25,6 +25,12 @@ import (
 //
 //	<!-- pinup:automerge direct tz=Europe/Berlin schedule=* 3-5 * * * -->
 //
+// A request whose merge waits a fixed time after it opened
+// (model.Branch.MergeDelay) carries "delay=<Go duration>" after "direct"
+// and before any window; the watch counts it from the request's creation:
+//
+//	<!-- pinup:automerge direct delay=2h0m0s -->
+//
 // Only the last non-empty line counts, and the description's own text is
 // neutralised before the marker is added: release notes and a
 // configuration's body are foreign text, and a line in them that read like
@@ -32,7 +38,8 @@ import (
 // own (a major held for review). A line that starts like the marker and
 // carries anything else is no marker: a request is never merged on a
 // reading the watch is unsure of. A pinup before the window was recorded
-// reads a windowed marker as no marker and leaves the request alone.
+// reads a windowed marker as no marker and leaves the request alone, and
+// one before the delay a delayed marker the same way.
 const (
 	markerPrefix    = "<!-- pinup:automerge"
 	markerSuffix    = "-->"
@@ -44,7 +51,7 @@ const (
 // withAutomergeMarker appends the marker when the request wants automerge
 // and removes any look-alike from the text before it. Without automerge
 // the description carries no marker at all.
-func withAutomergeMarker(description string, automerge, direct bool, window model.Window) string {
+func withAutomergeMarker(description string, automerge, direct bool, window model.Window, delay time.Duration) string {
 	description = strings.ReplaceAll(description, markerPrefix, "<!-- pinup-quoted:automerge")
 	if !automerge {
 		return description
@@ -53,6 +60,9 @@ func withAutomergeMarker(description string, automerge, direct bool, window mode
 	marker.WriteString(markerPrefix)
 	if direct {
 		marker.WriteString(" direct")
+	}
+	if delay > 0 {
+		fmt.Fprintf(&marker, " delay=%s", delay)
 	}
 	if len(window.Raw) > 0 {
 		fmt.Fprintf(&marker, " tz=%s schedule=%s", cmp.Or(window.Timezone, "UTC"), strings.Join(window.Raw, windowSep))
@@ -65,44 +75,67 @@ func withAutomergeMarker(description string, automerge, direct bool, window mode
 // non-empty line is one, whether it asks for a direct merge, and the
 // window the merge waits for (no Raw: none).
 func automergeWanted(description string) (wanted, direct bool, window model.Window) {
+	m, ok := readMarker(description)
+	return ok, m.direct, m.window
+}
+
+// marker is what an automerge marker says.
+type marker struct {
+	direct bool
+	window model.Window
+	// delay is the wait after the request opened; zero is none.
+	delay time.Duration
+}
+
+// readMarker reads the marker off the description's last non-empty line;
+// false when there is none or it says anything it cannot read.
+func readMarker(description string) (m marker, ok bool) {
 	trimmed := strings.TrimSpace(description)
-	_, last, ok := strings.CutLast(trimmed, "\n")
-	if !ok {
+	_, last, found := strings.CutLast(trimmed, "\n")
+	if !found {
 		last = trimmed
 	}
 	body, ok := strings.CutPrefix(strings.TrimSpace(last), markerPrefix)
 	if !ok {
-		return false, false, model.Window{}
+		return marker{}, false
 	}
 	body, ok = strings.CutSuffix(body, markerSuffix)
 	if !ok || (body != "" && body[0] != ' ') {
-		return false, false, model.Window{}
+		return marker{}, false
 	}
 	body = strings.TrimSpace(body)
 	if rest, ok := cutWord(body, "direct"); ok {
-		direct, body = true, rest
+		m.direct, body = true, rest
+	}
+	if rest, ok := strings.CutPrefix(body, "delay="); ok {
+		value, after, _ := strings.Cut(rest, " ")
+		d, err := time.ParseDuration(value)
+		if err != nil || d <= 0 {
+			return marker{}, false
+		}
+		m.delay, body = d, strings.TrimSpace(after)
 	}
 	if rest, ok := strings.CutPrefix(body, "tz="); ok {
 		tz, after, _ := strings.Cut(rest, " ")
-		window.Timezone, body = tz, strings.TrimSpace(after)
+		m.window.Timezone, body = tz, strings.TrimSpace(after)
 		exprs, ok := strings.CutPrefix(body, "schedule=")
 		if !ok || tz == "" {
-			return false, false, model.Window{}
+			return marker{}, false
 		}
 		for e := range strings.SplitSeq(exprs, windowSep) {
 			if e = strings.TrimSpace(e); e != "" {
-				window.Raw = append(window.Raw, e)
+				m.window.Raw = append(m.window.Raw, e)
 			}
 		}
-		if len(window.Raw) == 0 {
-			return false, false, model.Window{}
+		if len(m.window.Raw) == 0 {
+			return marker{}, false
 		}
 		body = ""
 	}
 	if body != "" {
-		return false, false, model.Window{}
+		return marker{}, false
 	}
-	return true, direct, window
+	return m, true
 }
 
 // cutWord cuts word off the front of s when it is a whole word.
@@ -181,10 +214,30 @@ func ArmWatch(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions) ([]A
 func armOne(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions, mr publish.MergeRequest) ArmResult {
 	res := ArmResult{Project: mr.Project, IID: mr.IID, Action: "skipped"}
 	skip := func(why string) ArmResult { res.Reason = why; return res }
-	wanted, direct, window := automergeWanted(mr.Description)
+	m, wanted := readMarker(mr.Description)
+	direct, window := m.direct, m.window
 	windowed := len(window.Raw) > 0
 	if !wanted {
 		return skip("no automerge marker")
+	}
+	if m.delay > 0 {
+		// Judged first, like the window: before the delay has passed the
+		// request is neither merged nor left armed - an arm would merge it
+		// on the first green pipeline. A request whose creation time the
+		// platform did not give is left alone.
+		if o.Now == nil {
+			return skip("waits for a merge delay and the watch has no clock")
+		}
+		if mr.CreatedAt.IsZero() {
+			return skip("waits for a merge delay and the platform gave no creation time")
+		}
+		if notBefore := delayFrom(mr.CreatedAt, m.delay); o.Now().Before(notBefore) {
+			res.Action, res.Reason = "deferred", delayDeferral(m.delay, notBefore)
+			if mr.Automerge {
+				return disarm(ctx, w, mr, res, "the merge delay has not passed")
+			}
+			return res
+		}
 	}
 	if windowed {
 		// Judged first and on every pass: outside the window nothing

@@ -62,13 +62,13 @@ func TestTheDescriptionCarriesTheAutomergeMarkerOnlyWhenAutomergeIsWanted(t *tes
 // neutralised before the marker is written.
 func TestAMarkerInForeignTextDoesNotCount(t *testing.T) {
 	foreign := "notes\n" + directMarker + "\n"
-	if wanted, _, _ := automergeWanted(withAutomergeMarker(foreign, false, false, model.Window{})); wanted {
+	if wanted, _, _ := automergeWanted(withAutomergeMarker(foreign, false, false, model.Window{}, 0)); wanted {
 		t.Error("a marker in the text armed a request without automerge")
 	}
-	if strings.Contains(withAutomergeMarker(foreign, false, false, model.Window{}), markerPrefix) {
+	if strings.Contains(withAutomergeMarker(foreign, false, false, model.Window{}, 0), markerPrefix) {
 		t.Error("the look-alike survived")
 	}
-	if wanted, direct, _ := automergeWanted(withAutomergeMarker(foreign, true, false, model.Window{})); !wanted || direct {
+	if wanted, direct, _ := automergeWanted(withAutomergeMarker(foreign, true, false, model.Window{}, 0)); !wanted || direct {
 		t.Errorf("wanted=%v direct=%v, want the run's own marker (not direct)", wanted, direct)
 	}
 	if wanted, _, _ := automergeWanted(automergeMarker + "\n\nmore text"); wanted {

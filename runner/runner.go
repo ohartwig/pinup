@@ -321,14 +321,32 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		// An automerge that waits for a window is armed by this run only
 		// where nothing else merges it and only inside the window; see
 		// armDecision.
+		//
+		// A merge delay counts from the request's creation: the platform's
+		// for a request that exists, this moment for one about to open.
 		arm, deferred := automerge, ""
+		var delay time.Duration
+		if automerge && b.MergeDelay != "" {
+			d, err := planner.ParseAge(b.MergeDelay)
+			if err != nil {
+				automerge = false
+				plan.Warnings = append(plan.Warnings, model.Warning{Stage: "publish", Msg: fmt.Sprintf("%s: automerge withheld, the merge delay %q does not parse: %v", b.Name, b.MergeDelay, err)})
+			}
+			delay = d
+		}
 		if automerge {
+			opened := o.clock()
+			if hasMR && !mr.CreatedAt.IsZero() {
+				opened = mr.CreatedAt
+			}
 			var err error
-			arm, deferred, err = armDecision(b.MergeWindow, o.clock(), o.MergeWatch)
+			arm, deferred, err = armDecision(b.MergeWindow, delay, delayFrom(opened, delay), o.clock(), o.MergeWatch)
 			if err != nil {
 				automerge, arm = false, false
 				plan.Warnings = append(plan.Warnings, model.Warning{Stage: "publish", Msg: fmt.Sprintf("%s: automerge withheld, the merge window does not parse: %v", b.Name, err)})
 			}
+		} else {
+			arm = false
 		}
 		// The marker records the decision in the request itself, so the arm
 		// watch can arm it once GitLab has a pipeline - which can come
@@ -336,7 +354,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		// the window the merge waits for, which the watch judges again.
 		req := publish.Request{
 			SourceBranch: b.Name, TargetBranch: o.Base, Title: b.Title,
-			Description: withAutomergeMarker(description(b, plan.Updates, footer), automerge, direct, b.MergeWindow),
+			Description: withAutomergeMarker(description(b, plan.Updates, footer), automerge, direct, b.MergeWindow, delay),
 			Labels:      union(o.Labels, b.Labels),
 			Automerge:   arm, AutomergeDirect: direct,
 			RemoveSourceBranch: true,

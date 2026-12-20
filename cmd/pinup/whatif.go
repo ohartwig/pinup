@@ -980,6 +980,7 @@ func (r *whatifRun) planUpdates() error {
 			return fmt.Errorf("%s: %w", u.DepKey, err)
 		}
 		n.MergeSchedule = planner.MergeSchedule(n, amsWritten || automergeScheduleConfigured(resolved, decided.Type))
+		n.MergeDelay = majorSecurityMergeDelay(cfg, decided)
 		if len(decided.ExploitedFix()) > 0 && !slices.Contains(n.Labels, kevLabel) {
 			n.Labels = append(n.Labels, kevLabel)
 		}
@@ -1372,6 +1373,11 @@ func applyDepRules(engine *rules.Engine, base map[string]any, d model.Dependency
 // armed it. It is pinup's own key and off by default. Added 2026-12-10:
 // ai-ready-platform/platform/caddy-inflight-limit!7, otel/sdk/log v0.22.0
 // to v1.47.0, sat open and green for 27 days waiting for a person.
+//
+// vulnerabilityAlerts.automergeMajorDelay ("2 hours") makes such a fix
+// wait that long after its merge request opens before it merges
+// (majorSecurityMergeDelay, model.Branch.MergeDelay). A value that is not
+// an age arms nothing: a wait nobody can read is not skipped.
 func holdMajorSecurityFix(cfg map[string]any, u *model.Update) {
 	if u.Type != model.UpdateMajor {
 		return
@@ -1381,14 +1387,73 @@ func holdMajorSecurityFix(cfg map[string]any, u *model.Update) {
 	}
 	if va, ok := cfg["vulnerabilityAlerts"].(map[string]any); ok {
 		if on, _ := va["automergeMajor"].(bool); on {
-			u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "on",
-				Note: "armed: vulnerabilityAlerts.automergeMajor lets a major security fix merge on a green pipeline"})
+			delay, err := automergeMajorDelay(va)
+			switch {
+			case err != nil:
+				cfg["automerge"] = false
+				u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "off",
+					Note: fmt.Sprintf("not armed: vulnerabilityAlerts.automergeMajorDelay %v", err)})
+			case delay != "":
+				u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "on",
+					Note: fmt.Sprintf("armed: vulnerabilityAlerts.automergeMajor lets a major security fix merge on a green pipeline, no sooner than %s after its merge request opens (vulnerabilityAlerts.automergeMajorDelay)", delay)})
+			default:
+				u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "on",
+					Note: "armed: vulnerabilityAlerts.automergeMajor lets a major security fix merge on a green pipeline"})
+			}
 			return
 		}
 	}
 	cfg["automerge"] = false
 	u.Evidence = append(u.Evidence, model.Evidence{Kind: "automerge", From: "vulnerabilityAlerts.automerge", To: "off",
 		Note: "not armed: a major security fix is opened for review, never merged automatically; vulnerabilityAlerts.automergeMajor: true would let it"})
+}
+
+// automergeMajorDelay reads vulnerabilityAlerts.automergeMajorDelay: the
+// age as written, "" for none (absent, null, "" or "0"), or an error for
+// a value that is not one.
+func automergeMajorDelay(va map[string]any) (string, error) {
+	raw, ok := va["automergeMajorDelay"]
+	if !ok || raw == nil {
+		return "", nil
+	}
+	s, ok := raw.(string)
+	if !ok {
+		return "", fmt.Errorf("is %v, not an age such as \"2 hours\"", raw)
+	}
+	d, err := planner.ParseAge(s)
+	if err != nil {
+		return "", fmt.Errorf("does not parse: %w", err)
+	}
+	if d <= 0 {
+		return "", nil
+	}
+	return strings.TrimSpace(s), nil
+}
+
+// majorSecurityMergeDelay is the wait an automerging major security fix
+// takes after its merge request opens (model.Branch.MergeDelay): the
+// configured vulnerabilityAlerts.automergeMajorDelay, read off the
+// configuration holdMajorSecurityFix left. Every other update, and a fix
+// that does not automerge, has none.
+func majorSecurityMergeDelay(cfg map[string]any, u model.Update) string {
+	if !u.SecurityFix || u.Type != model.UpdateMajor {
+		return ""
+	}
+	if armed, _ := cfg["automerge"].(bool); !armed {
+		return ""
+	}
+	va, ok := cfg["vulnerabilityAlerts"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	if on, _ := va["automergeMajor"].(bool); !on {
+		return ""
+	}
+	delay, err := automergeMajorDelay(va)
+	if err != nil {
+		return ""
+	}
+	return delay
 }
 
 // applyUpdateRules is the per-update pass: the rules see the update type,

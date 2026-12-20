@@ -51,7 +51,7 @@ func TestArmDecisionFollowsTheMergeWindow(t *testing.T) {
 		{"the last minute of the window", nightWindow, "05:59", false, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			arm, note, err := armDecision(tc.window, berlin(t, tc.at), tc.watch)
+			arm, note, err := armDecision(tc.window, 0, time.Time{}, berlin(t, tc.at), tc.watch)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,7 +158,7 @@ func TestABranchWithoutAWindowArmsAtAnyHour(t *testing.T) {
 
 func TestTheMarkerCarriesTheWindowAndRefusesWhatItCannotRead(t *testing.T) {
 	two := model.Window{Timezone: "Europe/Berlin", Raw: []string{"* 3-5 * * *", "after 10pm"}}
-	desc := withAutomergeMarker("| File | Change |\n", true, true, two)
+	desc := withAutomergeMarker("| File | Change |\n", true, true, two, 0)
 	if !strings.HasSuffix(desc, "<!-- pinup:automerge direct tz=Europe/Berlin schedule=* 3-5 * * * | after 10pm -->\n") {
 		t.Fatalf("marker as written:\n%s", desc)
 	}

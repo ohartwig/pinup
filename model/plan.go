@@ -191,8 +191,17 @@ type Branch struct {
 	// itself waits for this window, judged again at the moment of merging
 	// (runner.mergeWindowOpen) - a plan made at 05:58 says nothing about a
 	// merge at 06:10.
-	MergeWindow Window          `json:"mergeWindow,omitzero"`
-	Existing    *ExistingBranch `json:"existing,omitempty"`
+	MergeWindow Window `json:"mergeWindow,omitzero"`
+	// MergeDelay is how long after its merge request opened the branch
+	// may be merged automatically, in minimumReleaseAge's form ("2
+	// hours"): vulnerabilityAlerts.automergeMajorDelay, set on a branch
+	// carrying a major security fix that automerges, the longest of its
+	// members'. Measured from the request's creation, not the release: an
+	// advisory often names a fix released long before, and the wait is
+	// for a person to see the request before it lands. Judged by the run
+	// and the arm watch at the moment of merging, like MergeWindow.
+	MergeDelay string          `json:"mergeDelay,omitempty"`
+	Existing   *ExistingBranch `json:"existing,omitempty"`
 
 	Prov []Origin `json:"provenance,omitempty"`
 }
