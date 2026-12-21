@@ -599,8 +599,13 @@ release:links:
 # and a job that waited on them was skipped with them - the daily run of
 # 2026-09-13 did not happen. HEAD was tested when it was pushed.
 #
-# Variables (group pinup, masked): PINUP_GITLAB_TOKEN with api and
-# write_repository, PINUP_GIT_NAME, PINUP_GIT_EMAIL,
+# The token: PINUP_GITLAB_TOKEN (api, write_repository) comes from OpenBao,
+# kv/data/ci/bots/pinup-write, read with the job's ID token (role
+# ci-pinup-bot-write-dogfood: this project, main, schedules only), the same
+# token pinup/runner reads and rotates every day (gitlab-profile
+# ci-api-tokens-from-openbao.md, "Bot tokens"). Until 2026-12-21 it was a
+# project variable here. Variables (group pinup, masked): PINUP_GIT_NAME,
+# PINUP_GIT_EMAIL,
 # PINUP_GPG_PRIVATE_KEY_B64 (the armored key base64-encoded onto one line,
 # so GitLab can mask it) and PINUP_GPG_KEY_ID. PINUP_MODE=whatif turns the
 # job into a dry run that pushes nothing.
@@ -633,6 +638,9 @@ update:pinup:
     - when: never
   needs: []
   interruptible: false
+  id_tokens:
+    PINUP_BAO_ID_TOKEN:
+      aud: https://bao.mgmt.ole-hartwig.eu
   cache:
     - key:
         files: [go.sum]
@@ -654,6 +662,31 @@ update:pinup:
   script:
     - |
       set -eu
+      # The write token from OpenBao: login with the ID token, one read.
+      # Constant address, no proxy, no .curlrc; the JWT and the OpenBao
+      # token go to curl on stdin, the answer is parsed here, nothing is
+      # echoed. TRANSITION: a failed read keeps the CI variable until it
+      # is deleted.
+      bao=https://bao.mgmt.ole-hartwig.eu:8200
+      bt=$(printf '{"role":"ci-pinup-bot-write-dogfood","jwt":"%s"}' "${PINUP_BAO_ID_TOKEN:-}" \
+        | curl -q --noproxy '*' -sS --fail --max-time 30 -X POST -H 'Content-Type: application/json' \
+            --data-binary @- "$bao/v1/auth/jwt-gitlab/login" 2>/dev/null \
+        | sed -n 's/.*"client_token":"\([^"]*\)".*/\1/p') || bt=""
+      kv=""
+      if [ -n "$bt" ]; then
+        kv=$(printf 'X-Vault-Token: %s\n' "$bt" | curl -q --noproxy '*' -sS --fail --max-time 30 -H @- \
+          "$bao/v1/kv/data/ci/bots/pinup-write" 2>/dev/null) || kv=""
+        printf 'X-Vault-Token: %s\n' "$bt" | curl -q --noproxy '*' -sS --max-time 10 -X POST -H @- \
+          "$bao/v1/auth/token/revoke-self" >/dev/null 2>&1 || true
+      fi
+      tok=$(printf '%s' "$kv" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+      if printf '%s\n' "$tok" | grep -Eqx '[A-Za-z0-9_.-]{20,255}'; then
+        PINUP_GITLAB_TOKEN=$tok; export PINUP_GITLAB_TOKEN
+        echo "PINUP_GITLAB_TOKEN: OpenBao kv/data/ci/bots/pinup-write v$(printf '%s' "$kv" | sed -n 's/.*"version":\([0-9]*\).*/\1/p') (role ci-pinup-bot-write-dogfood)"
+      else
+        echo "PINUP_GITLAB_TOKEN: OpenBao read failed; TRANSITION: the CI variable, if any"
+      fi
+      unset bt kv tok PINUP_BAO_ID_TOKEN
       test -n "${PINUP_GITLAB_TOKEN:-}" || { echo "PINUP_GITLAB_TOKEN is not set; a job token cannot push or open a merge request"; exit 1; }
       # The key lives outside HOME: a task pinup runs (go mod tidy here)
       # gets a scratch HOME and none of the job's, so the imported key
