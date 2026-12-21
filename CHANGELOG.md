@@ -1,3 +1,9 @@
+## [0.75.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.75.0...v0.75.1) (2026-12-21)
+
+### :repeat: Chores
+
+* **deps:** update dependency registry.ole-hartwig.eu/devops/images/franken-php/ci to v3.4.143-8.5 ([4f15788](https://git.ole-hartwig.eu/pinup/pinup/commit/4f157884c04a2ca78648f16e87caa344fe55d0a7))
+
 ## [0.75.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.74.6...v0.75.0) (2026-12-20)
 
 ### :sparkles: Features
