@@ -557,18 +557,28 @@ upload:
 # within minutes; until 2026-09-15 that bump waited for the hourly scan.
 # After upload, not on the tag: the image's fetch:binary reads the package
 # this pipeline publishes. The runner's job-token allowlist admits this
-# group, so the bridge needs no token.
+# group, so the call needs no token of its own.
+#
+# The runner takes spec:inputs, not pipeline variables (pinup/runner
+# THR-PINUP-001 stage 2): it refuses pipeline variables once every caller
+# has switched. Not a `trigger:` bridge: trigger:inputs passes its values
+# literally ("$CI_COMMIT_TAG", checked 2026-12-21 in GitLab 19.7), and the
+# bridge forwarded every YAML variable here (GO_IMAGE,
+# PINUP_TOOLCHAIN_IMAGE, ...) to the runner as pipeline variables. The
+# trigger API with the job token: same source (`pipeline`), inputs only.
 trigger:pinup:
   stage: release
+  image: ${PINUP_TOOLCHAIN_IMAGE}
   needs: [upload]
   rules:
     - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
-  variables:
-    RELEASED_PACKAGE: $CI_PROJECT_PATH
-    RELEASED_VERSION: $CI_COMMIT_TAG
-  trigger:
-    project: pinup/runner
-    branch: main
+  script:
+    - >-
+      curl -q -sS --fail-with-body --max-time 60 -X POST
+      --form-string "token=$CI_JOB_TOKEN" --form-string ref=main
+      --form-string "inputs[released-package]=$CI_PROJECT_PATH"
+      --form-string "inputs[released-version]=$CI_COMMIT_TAG"
+      "$CI_API_V4_URL/projects/pinup%2Frunner/trigger/pipeline"
 
 release:links:
   stage: release
