@@ -8,7 +8,7 @@
 // it said thirty-seven long after the table had passed seventy.
 //
 // A gate that has never been seen red is not known to gate
-// (gitlab-profile/engineering/gates-that-did-not-gate.md). This is where
+// (handbook, engineering/gates-that-did-not-gate.md). This is where
 // every harness layer is seen red on purpose.
 //
 // The suite copies the tracked tree, applies one mutator, runs the tests

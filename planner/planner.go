@@ -604,7 +604,7 @@ func (p *planning) securityFix() ([]model.Update, string, *model.Warning) {
 	// A reference pinned by digest moves value and digest together, the
 	// security fix as much as an ordinary update (withDigests). Without
 	// this the fix reached apply with the tag alone, and apply refused the
-	// edit: every withdrawn image pinned tag@digest - all of koh-gitops -
+	// edit: every withdrawn image pinned tag@digest - all of gitops-repo -
 	// planned a security branch that could never be written (editRefused,
 	// crowdsec 2.9.102 -> 2.9.117, 2026-11-13), and the dependency waited
 	// for its ordinary update and that update's schedule. Unlike
@@ -681,7 +681,7 @@ func (p *planning) withDigests(ups []model.Update) ([]model.Update, string, *mod
 		// The registry knows the tag as the file spells it, not the version
 		// the scheme reads off it: v2.28.0 under semver is 2.28.0, and
 		// asking for that tag is a 404 (measured 2026-09-15: ntfy in
-		// koh-gitops, "minor to v2.28.0 not planned").
+		// gitops-repo, "minor to v2.28.0 not planned").
 		digest, err := lookupDigest(req, *d, u.NewValue)
 		if err != nil {
 			warn = &model.Warning{Stage: "plan", File: d.File,

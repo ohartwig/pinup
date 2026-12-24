@@ -47,7 +47,7 @@ type fakeMR struct {
 	detailedMergeStatus string
 	// acceptsButDoesNotArm reproduces GitLab 19.4-ee: the merge endpoint
 	// answers 2xx to merge_when_pipeline_succeeds and arms nothing
-	// (measured on devops/koh-gitops!2808, 2026-09-22).
+	// (measured on devops/gitops-repo!2808, 2026-09-22).
 	acceptsButDoesNotArm bool
 	staleHead            bool // the request still records the head before a rebase push
 	// recordedSHA, when set, is the head GitLab reports for the request while
@@ -1320,7 +1320,7 @@ func TestCloseMergeRequestRetitlesAndCloses(t *testing.T) {
 }
 
 // GitLab 19.4-ee answers 2xx to merge_when_pipeline_succeeds and arms
-// nothing. Measured on devops/koh-gitops!2808 (2026-09-22): the run reported
+// nothing. Measured on devops/gitops-repo!2808 (2026-09-22): the run reported
 // "[automerge]", the request stayed open with a green pipeline, and it took
 // 125 minutes and two later runs before one of them merged it outright — a
 // comparable request in the same project had gone through in thirteen.
@@ -1398,7 +1398,7 @@ func TestAutomergeDirectOffLeavesTheRequestOpenAndSaysWhy(t *testing.T) {
 }
 
 // Automerge is armed for the head the run pushed, not for the one GitLab
-// still records. Measured on devops/koh-gitops!2889 (2026-09-24): pinup armed
+// still records. Measured on devops/gitops-repo!2889 (2026-09-24): pinup armed
 // at 09:37:16 "when all merge checks for 9e05ff1a pass", GitLab recorded the
 // rebase push at 09:37:24 and had aborted the automerge at 09:37:22 "because
 // the source branch was updated" - every hour, while the log said

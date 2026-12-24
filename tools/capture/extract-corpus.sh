@@ -23,7 +23,7 @@
 # .terraform-version, composer's php), which is not what production does.
 # The first captures ran without it and recorded that skip.
 #
-# NOTE ON MOUNTS: colima shares only $HOME and /Volumes/Samsung_X5. A corpus
+# NOTE ON MOUNTS: colima shares only $HOME and the volumes it was started with. A corpus
 # staged anywhere else mounts EMPTY inside the container, and Renovate then
 # reports "Found 0 package file(s)" - which reads exactly like a repository
 # with no dependencies. The staging directory below is under $HOME for that

@@ -93,7 +93,7 @@ type Options struct {
 
 	Now time.Time
 	// Clock reads the time at the moment of merging, for the merge window:
-	// a run's publish stage takes minutes (6m27s on devops/koh-gitops,
+	// a run's publish stage takes minutes (6m27s on devops/gitops-repo,
 	// 2026-11-11), and a window judged at the plan's Now can have closed by
 	// the time the request is touched. nil means Now.
 	Clock func() time.Time
@@ -148,7 +148,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		}
 		// A request that waits for a person by design holds no slot. The
 		// k3s minor and the kubectl that follows it wait for a runbook and
-		// a human; counted, they held two of koh-gitops' ten slots for
+		// a human; counted, they held two of gitops-repo' ten slots for
 		// weeks, and on 2026-09-24 the grafana and loki bumps carrying an
 		// otel fix sat behind "10 merge requests already open" for hours.
 		for _, m := range open {
@@ -236,7 +236,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		// A branch whose pipeline is still queued or running, that merges
 		// cleanly, and whose own files are unchanged is not rebuilt just
 		// because the base moved: every push restarts that pipeline and
-		// cancels the armed automerge. Measured on devops/koh-gitops,
+		// cancels the armed automerge. Measured on devops/gitops-repo,
 		// 2026-09-29/30: !3246 and !3232 were rebased by every run on a
 		// base that moves hourly, lost their automerge each time, never
 		// finished a pipeline behind a runner backlog, and held eighteen
@@ -246,7 +246,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		//
 		// rebaseWhen "conflicted" extends that to a finished pipeline. A
 		// rebuild after every merge on the base was a new full pipeline per
-		// open request per merge: on 2026-09-30 devops/koh-gitops ran two to
+		// open request per merge: on 2026-09-30 devops/gitops-repo ran two to
 		// four 24-job pipelines per bump, and pinup/runner ~1,200 pipelines a
 		// day, while the GitLab server sat at 99 % CPU.
 		keep := hasMR && !mr.Conflict && (mr.PipelineBusy || o.RebaseWhen == "conflicted")
@@ -451,7 +451,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 // approval; one the configuration has settled against (BlockReason.Settled)
 // is named only to say why, and its request goes like one the plan
 // dropped. The measured cases: a bump merged to the base through another
-// request left its own open (koh-gitops!2647, 2026-09-16), which the
+// request left its own open (gitops-repo!2647, 2026-09-16), which the
 // comparison then read as an update pinup misses; and two component pins
 // that `enabled: false` had retired stayed open for days, each one merge
 // away from undoing the rollout that retired them (2026-09-23).
@@ -675,7 +675,7 @@ func armNew(ctx context.Context, o Options, mr publish.MergeRequest, req publish
 }
 
 // headWaits bounds awaitHead: headWaits polls headWait apart. The lag it
-// covers was eight seconds on devops/koh-gitops!2889 (2026-09-24): pushed at
+// covers was eight seconds on devops/gitops-repo!2889 (2026-09-24): pushed at
 // 09:37:16, "added 3 commits" recorded at 09:37:24.
 const (
 	headWaits = 15
@@ -688,7 +688,7 @@ const (
 // source branch was updated" when it processes the push a few seconds later,
 // and the request waits for the next run - which, on a base that moves every
 // hour, rebases again and loses the same race again. Measured on
-// devops/koh-gitops, 2026-09-24: !2878, !2889, !2890 and !2891 were armed and
+// devops/gitops-repo, 2026-09-24: !2878, !2889, !2890 and !2891 were armed and
 // aborted every hour from 07:36 on while the log said "[automerge]".
 //
 // A platform that reports no head at all cannot be waited for, and is not.
@@ -1293,7 +1293,7 @@ func hold(plan *model.Plan, b *model.Branch, block model.Block) {
 	// The branch says so too: the shadow comparator buckets on the
 	// branch's reason, and a limit-held branch without one read as a
 	// branch pinup plans and nobody opens (measured 2026-09-15: four in
-	// koh-gitops, red for the second run running).
+	// gitops-repo, red for the second run running).
 	if b.SuppressedBy == "" {
 		b.SuppressedBy = block.Reason
 	}
@@ -1317,7 +1317,7 @@ func union(a, b []string) []string {
 // window closes and the other branches' does not: when prConcurrentLimit fills
 // up during the run, the updates that could wait for the next run should be
 // the ones held, not those that wait a whole day for their window again
-// (koh-gitops on 2026-12-16: postgres, in a 03:00-05:59 window, held behind ten
+// (gitops-repo on 2026-12-16: postgres, in a 03:00-05:59 window, held behind ten
 // source bumps). The plan itself keeps its canonical order.
 func windowFirst(branches []model.Branch) []int {
 	order := make([]int, 0, len(branches))

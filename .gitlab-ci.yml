@@ -101,7 +101,7 @@ include:
       stage: .post
       mirror-target: 'ohartwig/pinup'
       # The token is a GitHub App installation token for this one repository,
-      # minted by OpenBao for this job and gone within the hour (gitlab-profile
+      # minted by OpenBao for this job and gone within the hour (handbook,
       # store-for-static-secrets.md, "GitHub tokens through a GitHub App").
       token-source: openbao
       # Names that must not leave the instance and sit in old revisions of
@@ -322,7 +322,7 @@ lint:staticcheck:
 # No runner tag. vuln.go.dev has no AAAA record, and until 2026-10-24 this
 # needed the IPv4 pool (docs/plan.md section 6.2). Every pool now sends
 # HTTPS through the CI egress proxy, whose allowlist carries `.go.dev`
-# (devops/koh-infra, runner/egress-proxy.tf); `go run` fetches the tool
+# (devops/infra-repo, runner/egress-proxy.tf); `go run` fetches the tool
 # through proxy.golang.org the same way lint:staticcheck does.
 #
 # v1.9.0 is the version yasrt/cli runs on this Go image.
@@ -354,7 +354,7 @@ lint:reuse:
 
 test:go:
   # User namespaces need seccomp unconfined, which since 2026-12-13 only the
-  # userns runner pool keeps (koh-infra runner/workers.tf).
+  # userns runner pool keeps (infra-repo runner/workers.tf).
   tags: [userns]
   script:
     - go test -race -coverprofile=coverage.out ./...
@@ -378,7 +378,7 @@ test:go:
 test:go:public:
   stage: test
   # User namespaces need seccomp unconfined, which since 2026-12-13 only the
-  # userns runner pool keeps (koh-infra runner/workers.tf).
+  # userns runner pool keeps (infra-repo runner/workers.tf).
   tags: [userns]
   image: ${GO_IMAGE}
   needs: []
@@ -394,7 +394,7 @@ test:go:public:
 test:mutation:
   stage: test
   # User namespaces need seccomp unconfined, which since 2026-12-13 only the
-  # userns runner pool keeps (koh-infra runner/workers.tf).
+  # userns runner pool keeps (infra-repo runner/workers.tf).
   tags: [userns]
   image: ${GO_IMAGE}
   needs: [test:go]
@@ -431,7 +431,7 @@ test:sandbox:build:
 .test:sandbox:
   stage: test
   # User namespaces need seccomp unconfined, which since 2026-12-13 only the
-  # userns runner pool keeps (koh-infra runner/workers.tf).
+  # userns runner pool keeps (infra-repo runner/workers.tf).
   tags: [userns]
   needs: [test:sandbox:build]
   cache: []
@@ -612,7 +612,7 @@ release:links:
 # The token: PINUP_GITLAB_TOKEN (api, write_repository) comes from OpenBao,
 # kv/data/ci/bots/pinup-write, read with the job's ID token (role
 # ci-pinup-bot-write-dogfood: this project, main, schedules only), the same
-# token pinup/runner reads and rotates every day (gitlab-profile
+# token pinup/runner reads and rotates every day (handbook,
 # ci-api-tokens-from-openbao.md, "Bot tokens"). Until 2026-12-21 it was a
 # project variable here. Variables (group pinup, masked): PINUP_GIT_NAME,
 # PINUP_GIT_EMAIL,
@@ -641,7 +641,7 @@ update:pinup:
   # ca-certificates-bundle (v0.65.8 to v0.66.0). The runner's scan jobs
   # pin the same pool. Since 2026-12-13 that is the userns pool: its tasks
   # run in the user-namespace sandbox, which needs seccomp unconfined, kept
-  # only there (koh-infra runner/workers.tf). Same zone and egress as az1a.
+  # only there (infra-repo runner/workers.tf). Same zone and egress as az1a.
   tags: [userns]
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"

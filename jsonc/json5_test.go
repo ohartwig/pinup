@@ -46,7 +46,11 @@ func TestFromJSON5QuotesKeysAndRewritesSingleQuotes(t *testing.T) {
 // The one .json5 in the estate has to decode; its shape is the reason the
 // rewrite exists at all.
 func TestTheEstateJSON5Decodes(t *testing.T) {
-	src, err := os.ReadFile("/Volumes/Samsung_X5/Projects/moselwal/deploy/moselwal-websites-deploy/renovate.json5")
+	path := os.Getenv("PINUP_ESTATE_JSON5")
+	if path == "" {
+		t.Skip("PINUP_ESTATE_JSON5 names no renovate.json5")
+	}
+	src, err := os.ReadFile(path)
 	if err != nil {
 		t.Skipf("estate checkout not present: %v", err)
 	}

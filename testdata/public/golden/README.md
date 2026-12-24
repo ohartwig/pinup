@@ -71,7 +71,7 @@ The plan records, on every automerging branch, the window its merge waits
 for (`mergeWindow`, plan-format.md): the rules' `automergeSchedule` where a
 configuration sets it, else their `schedule`, never on a security fix.
 Before, the schedule gated only the creation of a request, and an open one
-was merged whatever the hour (devops/koh-gitops!8807, 2026-11-11). The
+was merged whatever the hour (devops/gitops-repo!8807, 2026-11-11). The
 repositories, the recorded answers, `golden.json` and every `plan.md` are
 those of the previous version; each `plan.json` differs only by the added
 `mergeWindow` objects - the runner's external throttle

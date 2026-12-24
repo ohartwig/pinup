@@ -10,7 +10,7 @@ import (
 	"github.com/ohartwig/pinup/model"
 )
 
-// The k3s group of koh-gitops!2923 as two plans: before, the version and
+// The k3s group of gitops-repo!2923 as two plans: before, the version and
 // the image were two branches and the image was not tracked; after, one
 // group branch carries both. PlanDiff has to say that in the words a
 // reviewer reads, section by section.

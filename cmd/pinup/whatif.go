@@ -1154,7 +1154,7 @@ func (r *whatifRun) realise() error {
 		// the version and the hashes of the new release, computed here,
 		// never by a tool on the checkout. A lock that cannot be moved
 		// holds the branch - a manifest ahead of its lock is a branch
-		// `tofu init` refuses (measured 2026-09-15: koh-infra).
+		// `tofu init` refuses (measured 2026-09-15: infra-repo).
 		if lockEdits, err := r.terraformLockEdits(o.Root, branches[i], plan.Updates); err != nil {
 			plan.Warnings = append(plan.Warnings, model.Warning{Stage: "plan", File: branches[i].Name, Msg: err.Error()})
 			holdBranch(&branches[i], plan.Updates, model.Block{Reason: model.BlockTaskRefused, Org: model.Origin{Source: "pinup", Rule: model.NoRule}, Note: err.Error()})
@@ -2176,7 +2176,7 @@ func tasksFor(b model.Branch, updates []model.Update, postUpgrade map[string]plu
 			// refresh for this manager's lock it would be a branch with
 			// no edit and no task, which the runner skips without a word
 			// and the comparison reads as planned and never opened
-			// (measured 2026-09-16: koh-infra's .terraform.lock.hcl).
+			// (measured 2026-09-16: infra-repo's .terraform.lock.hcl).
 			return tasks, &model.Block{Reason: model.BlockPluginRequired, Org: model.Origin{Source: "pinup", Rule: model.NoRule},
 				Note: fmt.Sprintf("no lock refresh for %s (%s)", at.manager, filepath.Join(at.dir, r.lockFile))}
 		}
@@ -2331,7 +2331,7 @@ func liftByDashboard(b *model.Branch, updates []model.Update, checks report.Chec
 // rebased whatever the hour, as Renovate's updateNotScheduled default
 // does. It is not merged whatever the hour: the merge waits for the
 // branch's merge window, judged when merging (runner.mergeWindowOpen).
-// Through 0.65.4 the lift took the merge with it - devops/koh-gitops!8807, a
+// Through 0.65.4 the lift took the merge with it - devops/gitops-repo!8807, a
 // mariadb bump under a night window, was rebased by the four-hourly run at 08:56 and
 // merged by the arm watch at 09:13 Berlin, and every tenant's database
 // restarted in the daytime (2026-11-11). Any other hold - an approval, a

@@ -15,7 +15,7 @@ import (
 
 // automergeSchedule decides the merge window only where something set it:
 // its builtin default, "at any time", must not open a merge the schedule
-// keeps in the night (devops/koh-gitops!8807, 2026-11-11), and an explicit
+// keeps in the night (devops/gitops-repo!8807, 2026-11-11), and an explicit
 // "at any time" must, or a schedule that only paces creation could never
 // let a merge out of its hours.
 func TestAutomergeScheduleCountsOnlyWhereTheConfigurationSetsIt(t *testing.T) {

@@ -427,7 +427,7 @@ func TestOneUpdatePerDependencyOnABranch(t *testing.T) {
 
 // prBodyNotes are what a person wrote next to the rule for whoever reads
 // the merge request: rendered as templates, and said once on a group,
-// whichever members carry them. Measured in koh-infra's renovate.json.
+// whichever members carry them. Measured in infra-repo's renovate.json.
 func TestPrBodyNotesRenderOnceOntoTheBranch(t *testing.T) {
 	base := resolvedConfig(t)
 	vs := versioning.Registry{"semver": semverForTest{}}

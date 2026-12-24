@@ -582,7 +582,7 @@ func TestVulnerabilityBoundPlansTheLowestFixOnly(t *testing.T) {
 
 // A security fix of a reference pinned by digest carries the fix's digest,
 // as an ordinary update does: apply refuses a tag without one. Measured on
-// koh-gitops, 2026-11-13: crowdsec 2.9.102@sha256 withdrawn for 2.9.117,
+// gitops-repo, 2026-11-13: crowdsec 2.9.102@sha256 withdrawn for 2.9.117,
 // the branch planned and then refused (editRefused). A digest that cannot be
 // learned plans nothing and says so - never the current tag's refresh,
 // since the current version is the one being moved off.

@@ -19,7 +19,7 @@ import (
 //
 // It exists for the merge request that changes renovate.json or .pinup.*.
 // Reading such a change for its effect meant running `pinup whatif` by hand
-// with the runner's tokens (the k3s group of koh-gitops!2923, 2026-09-24,
+// with the runner's tokens (the k3s group of gitops-repo!2923, 2026-09-24,
 // was checked that way). Two plans, one before and one after, answer it for
 // whoever reviews the change. Deterministic: no clock, sorted output.
 //
