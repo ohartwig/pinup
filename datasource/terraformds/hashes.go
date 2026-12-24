@@ -29,7 +29,7 @@ import (
 // `tofu providers lock` would too, and would need the binary in the
 // toolchain. The platforms are the release's, all of them, which is what a
 // lock written by `tofu init` on one machine and completed by
-// `providers lock` carries (measured: koh-infra, fifteen h1 per provider).
+// `providers lock` carries (measured: infra-repo, fifteen h1 per provider).
 //
 // Sorted as the lock sorts them: h1 first, zh second, each group by value.
 func (d *Datasource) ProviderHashes(ctx context.Context, ref lookup.Ref, version string) ([]string, error) {

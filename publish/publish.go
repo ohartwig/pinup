@@ -120,7 +120,7 @@ type Request struct {
 	// can lag a push by seconds, and arming the old head gets the
 	// automerge aborted the moment the platform catches up - "aborted the
 	// automatic merge because the source branch was updated", every hour
-	// on devops/koh-gitops!2878 (2026-09-24), whose base moved each run.
+	// on devops/gitops-repo!2878 (2026-09-24), whose base moved each run.
 	HeadSHA string
 }
 

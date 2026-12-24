@@ -338,7 +338,7 @@ func (p *Platform) UpdateMergeRequest(ctx context.Context, proj publish.Project,
 		}
 		// A 2xx is not taken at its word: what the run reports as changed is
 		// what the request now shows. The same rule the automerge call below
-		// learned on koh-gitops!2808 and !2878, where "[automerge]" stood in
+		// learned on gitops-repo!2808 and !2878, where "[automerge]" stood in
 		// the log for hours for an automerge GitLab had not kept.
 		//
 		// Title and labels still fail the branch. The description does not:
@@ -727,7 +727,7 @@ func (p *Platform) ListProjects(ctx context.Context) ([]string, error) {
 // non-2xx is an error.
 //
 // A 2xx is not taken at its word. Measured on GitLab 19.4-ee
-// (devops/koh-gitops!2808, 2026-09-22): the endpoint answered 2xx and the
+// (devops/gitops-repo!2808, 2026-09-22): the endpoint answered 2xx and the
 // request was afterwards neither merged nor armed - merge_when_pipeline_succeeds
 // false, auto_merge_enabled null, state opened, pipeline green. pinup had
 // reported "[automerge]" for it, so the log claimed something that had not
@@ -969,7 +969,7 @@ func toPublish(m mrJSON) publish.MergeRequest {
 		WebURL:       m.WebURL,
 		Automerge:    m.Automerge,
 		// "ci_still_running" covers a pipeline that is created, pending
-		// or running - measured on devops/koh-gitops!3246 and !3232,
+		// or running - measured on devops/gitops-repo!3246 and !3232,
 		// 2026-09-30, both pending behind a runner backlog.
 		PipelineBusy: m.DetailedMergeStatus == "ci_still_running",
 		Conflict:     m.HasConflicts || m.DetailedMergeStatus == "conflict",

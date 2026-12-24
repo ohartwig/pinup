@@ -345,7 +345,7 @@ func RefersTo(key, projectPath string) bool {
 	// A nested registry repository: "<registry>/<project path>/<name>",
 	// one segment and no more - measured 2026-09-16, the release of
 	// ai-ready-platform/platform/commerce found no consumer although
-	// koh-gitops pins ".../commerce/sources", and the tenants waited for
+	// gitops-repo pins ".../commerce/sources", and the tenants waited for
 	// the hourly wave instead of the fast lane.
 	i := strings.LastIndex(name, "/"+projectPath+"/")
 	return i >= 0 && !strings.Contains(name[i+len(projectPath)+2:], "/")

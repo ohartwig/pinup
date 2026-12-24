@@ -116,7 +116,7 @@ type Datasource struct {
 // New returns a datasource of the given kind. An empty defaultRegistry
 // defaults to registry.terraform.io; a dependency's own RegistryURLs[0]
 // overrides it at lookup time - the estate always sets that to
-// registry.opentofu.org, since every provider in koh-infra is mirrored
+// registry.opentofu.org, since every provider in infra-repo is mirrored
 // there rather than resolved against HashiCorp's registry directly.
 func New(kind Kind, client *httpx.Client, defaultRegistry string) *Datasource {
 	if defaultRegistry == "" {

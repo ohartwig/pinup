@@ -29,7 +29,7 @@ import (
 // request inside the window and takes the arm back on its first pass
 // outside it - the platform's auto-merge is the only merge there is.
 //
-// Measured on devops/koh-gitops!8807 (2026-11-11): a mariadb bump under
+// Measured on devops/gitops-repo!8807 (2026-11-11): a mariadb bump under
 // the night window "* 3-5 * * *" (Europe/Berlin) opened at 05:18, armed,
 // its pipeline failed; the four-hourly run rebased it outside the window at 08:56, the
 // new pipeline passed at 09:07, and the arm watch merged it directly at

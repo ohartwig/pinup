@@ -1165,7 +1165,7 @@ func TestATerraformProviderBumpMovesTheLock(t *testing.T) {
 `), 0o644)
 	os.WriteFile(root+"/renovate.json", []byte(`{"extends": ["local>devops/renovate-runner"]}`), 0o644)
 	at := time.Date(2026, 9, 15, 14, 5, 0, 0, time.UTC)
-	opts := treeOptions(t, root, "devops/koh-infra", at)
+	opts := treeOptions(t, root, "devops/infra-repo", at)
 	ds := &hashingDS{cannedDS: cannedDS{name: "terraform-provider", scheme: "hashicorp", releases: map[string][]string{"hashicorp/aws": {"6.64.0", "6.65.0"}}},
 		hashes: map[string][]string{"6.65.0": {"h1:new=", "zh:bbbb"}}}
 	opts.Datasources["terraform-provider"] = ds
@@ -1239,7 +1239,7 @@ func TestALockMaintenanceBranchRaisesNoApplyWarning(t *testing.T) {
 // A maintenance branch is nothing but its refresh. For a lock no plugin
 // refreshes (terraform's), the branch used to have neither edit nor task:
 // the runner skipped it without a word and the comparison read it as
-// planned and never opened (koh-infra, 2026-09-16). It is held instead.
+// planned and never opened (infra-repo, 2026-09-16). It is held instead.
 func TestALockMaintenanceWithoutARefreshIsHeldAsPluginRequired(t *testing.T) {
 	root := t.TempDir()
 	os.WriteFile(root+"/versions.tf", []byte(`terraform {
@@ -1261,7 +1261,7 @@ func TestALockMaintenanceWithoutARefreshIsHeldAsPluginRequired(t *testing.T) {
 `), 0o644)
 	os.WriteFile(root+"/renovate.json", []byte(`{"extends": ["local>devops/renovate-runner"], "lockFileMaintenance": {"enabled": true, "schedule": ["at any time"]}}`), 0o644)
 	at := time.Date(2026, 9, 16, 1, 5, 0, 0, time.UTC)
-	opts := treeOptions(t, root, "devops/koh-infra", at)
+	opts := treeOptions(t, root, "devops/infra-repo", at)
 	opts.Datasources["terraform-provider"] = cannedDS{name: "terraform-provider", scheme: "hashicorp", releases: map[string][]string{"hashicorp/aws": {"6.64.0"}}}
 	opts.LookPath = func(string) (string, error) { return "/usr/bin/x", nil }
 	plan, err := whatif(context.Background(), opts)

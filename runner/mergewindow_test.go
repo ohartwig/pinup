@@ -15,7 +15,7 @@ import (
 	"github.com/ohartwig/pinup/publish"
 )
 
-// nightWindow is devops/koh-gitops' NIGHT WINDOW rule: images that
+// nightWindow is devops/gitops-repo' NIGHT WINDOW rule: images that
 // restart a tenant's database, cache or proxy pod.
 var nightWindow = model.Window{Expr: "* 3-5 * * *", Kind: "cron", Timezone: "Europe/Berlin", Raw: []string{"* 3-5 * * *"}}
 
@@ -65,7 +65,7 @@ func TestArmDecisionFollowsTheMergeWindow(t *testing.T) {
 	}
 }
 
-// devops/koh-gitops!8807, replayed through the run: the request was open
+// devops/gitops-repo!8807, replayed through the run: the request was open
 // from inside the window, the four-hourly run at 08:56 Berlin kept it
 // current - and must neither arm it nor leave an older arm in place.
 func TestARunOutsideTheWindowKeepsTheRequestCurrentAndDoesNotMergeIt(t *testing.T) {
@@ -191,7 +191,7 @@ func windowed(iid int) (publish.MergeRequest, string) {
 	return armable(iid, "<!-- pinup:automerge direct tz=Europe/Berlin schedule=* 3-5 * * * -->")
 }
 
-// The arm watch is what merged devops/koh-gitops!8807 at 09:13 Berlin: a
+// The arm watch is what merged devops/gitops-repo!8807 at 09:13 Berlin: a
 // marker, a green pipeline for the head, the bot's commits. Each case is
 // one moment and one state of the request.
 func TestTheArmWatchMergesAWindowedRequestOnlyInsideItsWindow(t *testing.T) {

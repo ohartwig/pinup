@@ -24,7 +24,7 @@ func TestIndexRecordsAndAnswersEveryShapeTheEstateUses(t *testing.T) {
 		dep("gitlab-tags", "devops/ci-cd-components/lint-tools"),
 		dep("docker", "registry.ole-hartwig.eu/devops/images/golang"),
 	}}, now)
-	x.Record("devops/koh-gitops", &model.Plan{Deps: []model.Dependency{
+	x.Record("devops/gitops-repo", &model.Plan{Deps: []model.Dependency{
 		dep("docker", "registry.ole-hartwig.eu/ai-ready-platform/platform/commerce/sources"),
 		dep("docker", "registry.ole-hartwig.eu/ai-ready-platform/platform/deeper/than/one"),
 	}}, now)
@@ -40,7 +40,7 @@ func TestIndexRecordsAndAnswersEveryShapeTheEstateUses(t *testing.T) {
 		"development/moselwal/dev":           "development/moselwal/moselwal-websites",
 		"devops/images/nothing":              "",
 		// a nested registry repository of the project, one segment deep
-		"ai-ready-platform/platform/commerce": "devops/koh-gitops",
+		"ai-ready-platform/platform/commerce": "devops/gitops-repo",
 		"ai-ready-platform/platform":          "", // a group is not a project
 	} {
 		if got := strings.Join(x.ConsumersOf(path), ","); got != want {

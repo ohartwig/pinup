@@ -252,7 +252,7 @@ arm anything.
 **`automergeDirect`** (default `true`) decides what happens when that call is
 accepted and arms nothing. GitLab 19.4-ee does exactly that: it answers 2xx,
 `merge_when_pipeline_succeeds` stays `false`, and the request sits there.
-Measured on `devops/koh-gitops!2808` (2026-09-22) — reported as automerging,
+Measured on `devops/gitops-repo!2808` (2026-09-22) — reported as automerging,
 open for 125 minutes with a green pipeline, and finally merged outright by a
 later run. With `automergeDirect`, pinup instead merges it there and then,
 but only where GitLab itself reports `detailed_merge_status: mergeable`: with
@@ -320,7 +320,7 @@ green in the window's last minutes waits for the next window. Without the
 arm watch - on GitHub - the run arms the request inside the window and takes
 the arm back on its first pass outside it.
 
-Through 0.65.4 the window gated the creation alone: devops/koh-gitops!8807, a
+Through 0.65.4 the window gated the creation alone: devops/gitops-repo!8807, a
 database image under a night window, was rebased outside the window by the
 four-hourly run and merged by the arm watch at 09:13, and every tenant's
 database restarted in the daytime (2026-11-11).

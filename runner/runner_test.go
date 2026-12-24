@@ -163,7 +163,7 @@ func TestCreatesThenUpdatesTheSameMergeRequest(t *testing.T) {
 }
 
 // A rebased branch's automerge is armed only once the platform has seen the
-// push, and for the head that was pushed. Measured on devops/koh-gitops,
+// push, and for the head that was pushed. Measured on devops/gitops-repo,
 // 2026-09-24: GitLab recorded a push eight seconds after it happened, pinup
 // armed the old head in between, GitLab aborted it "because the source
 // branch was updated", and four requests waited for hours while every run
@@ -239,7 +239,7 @@ func moveBase(t *testing.T, remote, name string) {
 
 // A branch whose pipeline is still running is not rebuilt only because the
 // base moved: each push restarts the pipeline and cancels the automerge.
-// Measured on devops/koh-gitops!3246 and !3232, 2026-09-29/30: rebased by
+// Measured on devops/gitops-repo!3246 and !3232, 2026-09-29/30: rebased by
 // every run, never merged, eighteen updates held at the concurrent limit.
 // rebaseWhen "conflicted" keeps an idle branch too; the other pushes stand.
 func TestABusyBranchIsNotRebasedForAMovedBase(t *testing.T) {
@@ -483,7 +483,7 @@ func TestConcurrentLimitCountsOpenRequests(t *testing.T) {
 
 // A branch whose schedule is open now takes the last slot before one that
 // could be created at any time: its window closes, the other's does not.
-// koh-gitops on 2026-12-16 held postgres (03:00-05:59) behind ten source bumps
+// gitops-repo on 2026-12-16 held postgres (03:00-05:59) behind ten source bumps
 // and the window passed.
 func TestTheConcurrentLimitServesAnOpenWindowFirst(t *testing.T) {
 	_, repo := fixture(t)
@@ -569,7 +569,7 @@ func TestANewRequestIsArmedOnceThePlatformCan(t *testing.T) {
 
 // A request waiting for a person by design holds no slot: prConcurrentLimit
 // counts only what is not labelled with prConcurrentLimitIgnoreLabels.
-// Measured on koh-gitops, 2026-09-24: the k3s minor and its kubectl, both
+// Measured on gitops-repo, 2026-09-24: the k3s minor and its kubectl, both
 // needs-runbook, held two of ten slots for weeks.
 func TestTheConcurrentLimitIgnoresRequestsWaitingForAPerson(t *testing.T) {
 	for _, tc := range []struct {
