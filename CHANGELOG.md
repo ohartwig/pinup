@@ -1,3 +1,9 @@
+## [0.78.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.77.0...v0.78.0) (2026-12-31)
+
+### :sparkles: Features
+
+* **customds:** read html documents, every <a href> a release ([bdb2746](https://git.ole-hartwig.eu/pinup/pinup/commit/bdb27464415e016913c7b2e5ceecb6d64de6ffe5)) ([!418](https://git.ole-hartwig.eu/pinup/pinup/merge_requests/418))
+
 ## [0.77.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.76.0...v0.77.0) (2026-12-31)
 
 ### :sparkles: Features
