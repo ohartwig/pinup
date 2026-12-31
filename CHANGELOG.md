@@ -1,3 +1,9 @@
+## [0.77.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.76.0...v0.77.0) (2026-12-31)
+
+### :sparkles: Features
+
+* **planner:** read extractVersion major/minor/patch groups ([6493746](https://git.ole-hartwig.eu/pinup/pinup/commit/6493746e56a0a7e98eae88fd7bcf761f90b62603))
+
 ## [0.76.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.75.1...v0.76.0) (2026-12-31)
 
 ### :sparkles: Features
