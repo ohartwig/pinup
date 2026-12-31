@@ -1,3 +1,37 @@
+## [0.76.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.75.1...v0.76.0) (2026-12-31)
+
+### :sparkles: Features
+
+* **npm:** honour @scope:registry from the nearest .npmrc for lookups ([b5f4049](https://git.ole-hartwig.eu/pinup/pinup/commit/b5f4049ce92fca2992df6b1e96e58f8b73accd90))
+
+### :white_check_mark: Tests
+
+* use neutral references in comments and test data ([7d30693](https://git.ole-hartwig.eu/pinup/pinup/commit/7d30693f83e4c319ba1d42a7cf743a3b61f6fc6f))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to f49cd67 ([8244b6d](https://git.ole-hartwig.eu/pinup/pinup/commit/8244b6dcbfd1a954c4de023d61fd718e24ecfe63))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 2baae3a ([313c3ca](https://git.ole-hartwig.eu/pinup/pinup/commit/313c3ca1f056c0331c02b82aa28768a71153898e))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to c6fae16 ([eb3f0d0](https://git.ole-hartwig.eu/pinup/pinup/commit/eb3f0d030f8546d1b795845948ec2135224e75cf))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to b953ec4 ([0c559d7](https://git.ole-hartwig.eu/pinup/pinup/commit/0c559d7907c5ae76f5ae1633e3903ea20ba9b3e0))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 16e4a9a ([20757cb](https://git.ole-hartwig.eu/pinup/pinup/commit/20757cb3d559906b71516eea2c5000152d825754))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to e640f7d ([994c072](https://git.ole-hartwig.eu/pinup/pinup/commit/994c072ccf5fcc557d6f2fe9d04102d0565a40ed))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to e2303e0 ([5bdea47](https://git.ole-hartwig.eu/pinup/pinup/commit/5bdea47d3d9e36e4748637bb2a4b1697d60647fd))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 8f0f827 ([638ab3a](https://git.ole-hartwig.eu/pinup/pinup/commit/638ab3a1a442851e0aee3a3202455c14a1230989))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 3d86c8a ([8411afc](https://git.ole-hartwig.eu/pinup/pinup/commit/8411afc742f386f54e5ce7016a900dbdf92971ca))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to dd1ba3a ([a67683d](https://git.ole-hartwig.eu/pinup/pinup/commit/a67683d2b975e820278d60f3086afa97ac7ca582))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 7f93b41 ([f58ded8](https://git.ole-hartwig.eu/pinup/pinup/commit/f58ded84bfd2861a5acc699975332e890fdbec22))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to f1a9ba0 ([1d0ddb9](https://git.ole-hartwig.eu/pinup/pinup/commit/1d0ddb9262e85f8a313f4980ffc78549cbfd5c7b))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 1327340 ([76061e7](https://git.ole-hartwig.eu/pinup/pinup/commit/76061e71959e436393c05d4efc3da947a54c13f8))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 0da47e4 ([07becaf](https://git.ole-hartwig.eu/pinup/pinup/commit/07becaf21d66cec7fe3008e5e540c04490d6b489))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to 00f34bd ([a2dbbe6](https://git.ole-hartwig.eu/pinup/pinup/commit/a2dbbe673feb79563e5f4eea202879a0a873d52d))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to bcc7c72 ([03aedd1](https://git.ole-hartwig.eu/pinup/pinup/commit/03aedd12ece14d2c5d061088fb959199c533d355))
+* **deps:** update registry.ole-hartwig.eu/devops/images/golang:1.27.5 docker digest to de5b925 ([b8e69d3](https://git.ole-hartwig.eu/pinup/pinup/commit/b8e69d346e96844b0affeb360846f3454407cb64))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 1cb5ccd ([77f63c2](https://git.ole-hartwig.eu/pinup/pinup/commit/77f63c2ebca6589e461615d3ddbaab01932040db))
+* start the runner fast lane with inputs, not variables ([b4e83cb](https://git.ole-hartwig.eu/pinup/pinup/commit/b4e83cb6dc3759ed159fbb16250f5056b84f5ab6))
+* **update:** read the bot's write token from OpenBao ([fbb159d](https://git.ole-hartwig.eu/pinup/pinup/commit/fbb159dee37b05b0d78b462998e6e7d5af823336))
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to c885c35 ([e6be13f](https://git.ole-hartwig.eu/pinup/pinup/commit/e6be13f7f11aa435331adf1a81709d153b55a780))
+
 ## [0.75.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.75.0...v0.75.1) (2026-12-21)
 
 ### :repeat: Chores
