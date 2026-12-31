@@ -90,3 +90,82 @@ func TestRegistryURLIsTheRenderedTemplate(t *testing.T) {
 		t.Errorf("no template must give no URL, got %q", u)
 	}
 }
+
+// format html: every <a href> as a release string, the path kept as
+// written, read by a tokenizer rather than a pattern over the text.
+func TestHTMLFormat(t *testing.T) {
+	page := `<!DOCTYPE html><html><head>
+<!-- old > <a href="cacert-1999-01-01.pem">commented out</a> -->
+<script>var s = '<a href="cacert-1998-01-01.pem">';</script>
+<style>a[href="x"] { color: red }</style>
+</head><body>
+<p>Bundles: <a class="dl" href="/ca/cacert-2026-12-03.pem">2026-12-03</a>
+<A HREF='https://curl.se/ca/cacert-2026-09-08.pem' title="a > b">older</A>
+<a href=cacert-2026-06-02.pem>unquoted</a>
+<a href="/ca/cacert-2026-12-03.pem">again</a>
+<a href="">empty</a><a name="top">no href</a>
+<a href="q?a=1&amp;b=2" href="second">entity, repeated attribute</a>
+<img src="cacert-1997-01-01.pem"> 1 < 2
+</body></html>`
+	rt := harness.NewRefusingTransport(t).Handle("curl.example.org", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/docs/caextract.html":
+			if r.Header.Get("Accept") != "text/html" {
+				t.Errorf("accept %q", r.Header.Get("Accept"))
+			}
+			w.Write([]byte(page))
+		case "/empty.html":
+			w.Write([]byte("<html><body><p>no links here</p></body></html>"))
+		case "/big.html":
+			w.Write([]byte(strings.Repeat(`<a href="x">x</a>`, 200)))
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	def := model.CustomDatasource{Name: "curl-cacert", Format: "html", DefaultRegistryURLTemplate: "https://curl.example.org/{{packageName}}"}
+	rs, err := New(def, client(rt)).Releases(context.Background(), lookup.Ref{PackageName: "docs/caextract.html"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rs.Releases {
+		got = append(got, r.Version)
+	}
+	want := "/ca/cacert-2026-12-03.pem,https://curl.se/ca/cacert-2026-09-08.pem,cacert-2026-06-02.pem,q?a=1&b=2"
+	if strings.Join(got, ",") != want {
+		t.Errorf("hrefs\n got %v\nwant %v", strings.Join(got, ","), want)
+	}
+
+	// No links: no releases, and no error.
+	rs, err = New(def, client(rt)).Releases(context.Background(), lookup.Ref{PackageName: "empty.html"})
+	if err != nil || len(rs.Releases) != 0 {
+		t.Errorf("a page without links: %+v %v", rs, err)
+	}
+
+	// The response cap holds for html as for json and plain.
+	small := httpx.New(httpx.Options{Transport: rt, MaxBody: 1024, Now: func() time.Time { return time.Unix(0, 0) }, Sleep: func(time.Duration) {}})
+	if _, err := New(def, small).Releases(context.Background(), lookup.Ref{PackageName: "big.html"}); err == nil || !strings.Contains(err.Error(), "exceeds") {
+		t.Errorf("an oversized page must be refused: %v", err)
+	}
+
+	// Unknown formats still name the three.
+	bad := model.CustomDatasource{Name: "x", Format: "xml", DefaultRegistryURLTemplate: "https://curl.example.org/{{packageName}}"}
+	if _, err := New(bad, client(rt)).Releases(context.Background(), lookup.Ref{PackageName: "empty.html"}); err == nil || !strings.Contains(err.Error(), "json, plain, html") {
+		t.Errorf("format xml: %v", err)
+	}
+}
+
+// The tokenizer on its own: unterminated constructs end the scan quietly.
+func TestHrefsUnterminated(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`<a href="a">x</a><!-- open`, "a"},
+		{`<a href="a"><script>no end`, "a"},
+		{`<a href="b`, ""},
+		{`<a href=c`, "c"},
+		{`text < more <a href="d">`, "d"},
+	} {
+		if got := strings.Join(hrefs([]byte(c.in)), ","); got != c.want {
+			t.Errorf("%q: got %q, want %q", c.in, got, c.want)
+		}
+	}
+}
