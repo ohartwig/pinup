@@ -616,6 +616,26 @@ from `pnpm-workspace.yaml` only, not from `.npmrc` or package.json's
 with, has no age at all; a `.yarnrc.yml` age is honoured as the
 project's stated wish.
 
+## A project's scope registries
+
+npm, pnpm and yarn 1 install a scoped package from the registry its
+scope's `@scope:registry=<url>` line in `.npmrc` names. pinup looks a
+scoped npm dependency up there too, reading the same `.npmrc` as the
+release age above: the manifest's directory or the nearest one above it.
+Without it a package that lives only in a private registry is asked at
+registry.npmjs.org and answers 404.
+
+The configuration keeps the last word. A manager's or a rule's
+`registryUrls` wins over the `.npmrc`, and `overrideDatasource` clears
+it. pinup reads nothing else from the file for this: not the default
+`registry=` line (unscoped packages stay at registry.npmjs.org), not a
+value that interpolates the environment (`${...}`), not a URL with
+userinfo, and never an `_authToken` line. Whether a lookup carries a
+token stays the host rules' decision, exactly as for a `registryUrls`
+the repository writes (see [security](security.md#the-platform-credential)).
+`pinup advise --repo` reports a scope registry reached over plaintext
+under `sec/registry-http`.
+
 ## Custom managers
 
 `customManagers` with `customType: regex` work as in Renovate: RE2
