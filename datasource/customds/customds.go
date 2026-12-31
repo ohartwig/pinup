@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package customds implements Renovate's customDatasources: a URL rendered
-// from a template, a document in JSON or plain-text form, and JSONata
+// from a template, a document in JSON, plain-text or HTML form, and JSONata
 // transforms that shape it into {"releases": [{"version": ...}]}.
 //
 // The estate declares three. Two of them, wolfi and koh-apk, point at the
@@ -73,7 +73,11 @@ func (d *Datasource) Releases(ctx context.Context, ref lookup.Ref) (*model.Relea
 			return nil, err
 		}
 	}
-	resp, err := d.client.Get(ctx, url, httpx.ReqOptions{Accept: "application/json"})
+	accept := "application/json"
+	if strings.EqualFold(d.def.Format, "html") {
+		accept = "text/html"
+	}
+	resp, err := d.client.Get(ctx, url, httpx.ReqOptions{Accept: accept})
 	if err != nil {
 		return nil, fmt.Errorf("%s: %s: %w", d.Name(), ref.PackageName, err)
 	}
@@ -96,8 +100,17 @@ func (d *Datasource) Releases(ctx context.Context, ref lookup.Ref) (*model.Relea
 			releases = append(releases, map[string]any{"version": line})
 		}
 		doc = map[string]any{"releases": releases}
+	case "html":
+		// Every <a href> is a release string, the path kept as written, as
+		// Renovate reads an html document; extractVersion picks the version
+		// out of it. A page without links has no releases, not an error.
+		releases := []any{}
+		for _, h := range hrefs(resp.Body) {
+			releases = append(releases, map[string]any{"version": h})
+		}
+		doc = map[string]any{"releases": releases}
 	default:
-		return nil, fmt.Errorf("%s: format %q is not supported (json, plain)", d.Name(), d.def.Format)
+		return nil, fmt.Errorf("%s: format %q is not supported (json, plain, html)", d.Name(), d.def.Format)
 	}
 
 	for _, tmpl := range d.def.TransformTemplates {

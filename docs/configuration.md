@@ -647,8 +647,9 @@ Handlebars subset (`{{{x}}}`, `{{#if}}`/`{{else}}`, `{{#if (equals a
 refused, not ignored). A captured group beats its template.
 `# renovate:` and `# pinup:` annotations are both read.
 
-`customDatasources` with `defaultRegistryUrlTemplate`, `format` and
-`transformTemplates` (a JSONata subset) work as in Renovate; the
+`customDatasources` with `defaultRegistryUrlTemplate`, `format` (`json`,
+`plain`, `html`: every `<a href>` as a release string, the path as
+written) and `transformTemplates` (a JSONata subset) work as in Renovate; the
 platform token is never sent to a URL a repository configuration names
 ([security](security.md)).
 

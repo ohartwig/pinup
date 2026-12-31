@@ -476,6 +476,12 @@ var mutators = []mutator{
 		"\t\treturn strings.Join(parts, \".\"), true\n\t}, nil", "\t\treturn strings.Join(parts, \"\"), true\n\t}, nil", []string{"./planner/"}, false, ""},
 	{143, "planner", "a version group does not win over major", "planner/planner.go",
 		"\tif names[\"version\"] {", "\tif names[\"version\"] && !names[\"major\"] {", []string{"./planner/"}, false, ""},
+	// customDatasources format html (2026-12-31): a comment or a script
+	// body read as links, or every link but the first dropped.
+	{144, "datasource", "html comments are read as markup", "datasource/customds/html.go",
+		"\t\tcase bytes.HasPrefix(doc[i:], []byte(\"!--\")):", "\t\tcase false && bytes.HasPrefix(doc[i:], []byte(\"!--\")):", []string{"./datasource/customds/"}, false, ""},
+	{145, "datasource", "an html page yields only its first link", "datasource/customds/customds.go",
+		"\t\t\treleases = append(releases, map[string]any{\"version\": h})\n\t\t}", "\t\t\treleases = append(releases, map[string]any{\"version\": h})\n\t\t\tbreak\n\t\t}", []string{"./datasource/customds/"}, false, ""},
 	// Mergeable options combine across layers as Renovate combines them
 	// (2026-11-12): a repository's partial vulnerabilityAlerts dropped the
 	// runner's labels, schedule and automerge; golang!447 repeated them.
