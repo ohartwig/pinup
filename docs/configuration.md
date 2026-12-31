@@ -141,7 +141,7 @@ unsupported means nothing reads it and the run says so.
 | `enabled` | supported |
 | `enabledManagers` | supported |
 | `extends` | supported |
-| `extractVersion` | supported, from a custom manager and from a packageRule (the rule's value wins) |
+| `extractVersion` | supported, from a custom manager and from a packageRule (the rule's value wins); besides the `version` group, a pattern may name `major`, `minor`, `patch` groups, joined with dots (`^VER-(?<major>\d+)-(?<minor>\d+)-(?<patch>\d+)$` reads `VER-2-15-0` as `2.15.0`) — `version` wins when both are there |
 | `fetchChangeLogs` | supported |
 | `groupName` | supported |
 | `groupSlug` | supported |

@@ -846,6 +846,12 @@ func extractVersions(rs *model.ReleaseSet, pattern string) (*model.ReleaseSet, e
 // reads every tag as its own version. A stage that runs before the planner
 // and needs to know which tag a version came from - the upstream advisory
 // lookup, which asks about tags - reads them the same way.
+//
+// A pattern without a "version" group may name "major", optionally
+// "minor" and "patch" instead; the version is then those parts joined with
+// dots, up to the first one the tag leaves empty. That reads tags whose
+// separator is not a dot, such as VER-2-15-0 → 2.15.0. A "version" group
+// wins when both are there.
 func VersionExtractor(pattern string) (func(tag string) (string, bool), error) {
 	if pattern == "" {
 		return func(tag string) (string, bool) { return tag, tag != "" }, nil
@@ -854,13 +860,21 @@ func VersionExtractor(pattern string) (func(tag string) (string, bool), error) {
 	if err != nil {
 		return nil, err
 	}
-	hasGroup := false
+	names := map[string]bool{}
 	for _, n := range re.Names() {
-		if n == "version" {
-			hasGroup = true
-		}
+		names[n] = true
 	}
-	if !hasGroup {
+	if names["version"] {
+		return func(tag string) (string, bool) {
+			m, ok := re.Find(tag)
+			if !ok {
+				return "", false
+			}
+			v, present := m.Get("version")
+			return v, present && v != ""
+		}, nil
+	}
+	if !names["major"] {
 		return nil, fmt.Errorf("pattern has no (?<version>...) group")
 	}
 	return func(tag string) (string, bool) {
@@ -868,8 +882,21 @@ func VersionExtractor(pattern string) (func(tag string) (string, bool), error) {
 		if !ok {
 			return "", false
 		}
-		v, present := m.Get("version")
-		return v, present && v != ""
+		var parts []string
+		for _, g := range []string{"major", "minor", "patch"} {
+			if !names[g] {
+				break
+			}
+			v, present := m.Get(g)
+			if !present || v == "" {
+				break
+			}
+			parts = append(parts, v)
+		}
+		if len(parts) == 0 {
+			return "", false
+		}
+		return strings.Join(parts, "."), true
 	}, nil
 }
 
