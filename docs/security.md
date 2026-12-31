@@ -141,6 +141,12 @@ or loses it, because net/http copies the first request's headers onto
 every hop and a same-host 3xx would otherwise carry the token to a path
 the pattern never admitted.
 
+An `@scope:registry=` line in a repository's `.npmrc` moves that scope's
+lookups the way a `registryUrls` entry does, and earns the token on the
+same terms: only where the path binding above admits it. pinup never
+reads the file's `_authToken` lines, and skips a registry URL that
+carries userinfo or interpolates the environment.
+
 The container registry credential exists only for the estate's own
 registry (`PINUP_REGISTRY_HOST`), exchanged at the instance's token realm
 over TLS, scoped to the one repository a lookup needs. Every other

@@ -463,6 +463,13 @@ var mutators = []mutator{
 		"\t\tcase \">=\":\n\t\t\tin = c >= 0", "\t\tcase \">=\":\n\t\t\tin = true", []string{"./repoadv/"}, false, ""},
 	{139, "advisories", "a chart's index names only one source", "datasource/helmds/helmds.go",
 		"\t\tSourceURLs: sourceURLsOf(versions[0]),", "\t\tSourceURLs: []string{sourceURLOf(versions[0])},", []string{"./datasource/helmds/"}, false, ""},
+	// An .npmrc's scope registry (2026-12-31): ignored, a private scope is
+	// asked at registry.npmjs.org and every lookup 404s; read over the
+	// configuration, a manager's registryUrls stops counting.
+	{140, "delivery", "an .npmrc scope registry is ignored", "cmd/pinup/whatif.go",
+		"\t\t\td = scopeRegistry(scopes, d)\n", "\t\t\t_ = scopes\n", []string{"./cmd/pinup/"}, false, ""},
+	{141, "delivery", "an .npmrc scope registry overrides the configuration's", "cmd/pinup/npmrc.go",
+		"|| len(d.RegistryURLs) > 0 {", "{", []string{"./cmd/pinup/"}, false, ""},
 	// Mergeable options combine across layers as Renovate combines them
 	// (2026-11-12): a repository's partial vulnerabilityAlerts dropped the
 	// runner's labels, schedule and automerge; golang!447 repeated them.

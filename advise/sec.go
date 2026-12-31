@@ -5,10 +5,13 @@ package advise
 
 import (
 	"fmt"
+	"io/fs"
+	"maps"
 	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/ohartwig/pinup/manager/npmman"
 	"github.com/ohartwig/pinup/model"
 )
 
@@ -154,6 +157,46 @@ func registryHTTP(in *Input) []Finding {
 			report(ptr("customManagers", i, "registryUrlTemplate"), cm.RegistryURLTemplate)
 		}
 	}
+	return append(out, npmrcRegistryHTTP(in.Repo)...)
+}
+
+// npmrcRegistryHTTP finds a plaintext registry an .npmrc names for a scope:
+// pinup looks that scope's packages up there, the same as a registryUrls
+// in the configuration. The file is the repository's, not the
+// configuration's, so there is no fix; without a checkout there is nothing
+// to read.
+func npmrcRegistryHTTP(repo fs.FS) []Finding {
+	if repo == nil {
+		return nil
+	}
+	var out []Finding
+	_ = fs.WalkDir(repo, ".", func(name string, e fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if e.IsDir() {
+			if base := e.Name(); name != "." && (base == ".git" || base == "node_modules" || base == "vendor") {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if e.Name() != ".npmrc" {
+			return nil
+		}
+		raw, err := fs.ReadFile(repo, name)
+		if err != nil {
+			return nil
+		}
+		regs := npmman.ReadNpmrcRegistries(raw)
+		for _, scope := range slices.Sorted(maps.Keys(regs)) {
+			if reg := regs[scope]; plaintext(reg) {
+				origin := model.Origin{Source: "file:" + name, Pointer: "/" + scope + ":registry", Rule: model.NoRule}
+				out = append(out, Finding{ID: "sec/registry-http", Category: Security, Severity: Warn, Pointer: name, Frame: FrameRepo, Origin: origin,
+					Msg: fmt.Sprintf("%s: registry %s for %s is reached over plaintext", name, reg, scope)})
+			}
+		}
+		return nil
+	})
 	return out
 }
 

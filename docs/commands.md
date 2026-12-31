@@ -125,7 +125,7 @@ and, where the file owns the value, a fix.
 | `--config` | the configuration to analyse (required) |
 | `--runner` | as for print-config: the runner's configuration a `local>` extends resolves to |
 | `--plan` | a plan `whatif` wrote (repeatable); enables the checks that read what runs found |
-| `--repo` | the checkout the plans were made from; enables the scan of its files for pins no plan holds |
+| `--repo` | the checkout the plans were made from; enables the scan of its files for pins no plan holds, and of its `.npmrc` files for scope registries over plaintext |
 | `--init` | propose a first configuration for the checkout `--repo` names (default `.`) instead of advising on one; with `--out`, write it there (never over an existing file) |
 | `--skip` | a check ID to leave out of the report and the fixes (repeatable) |
 | `--json` | the report as JSON |

@@ -695,6 +695,7 @@ func (r *whatifRun) extractAll() error {
 		}
 		plan.Warnings = append(plan.Warnings, res.Warnings...)
 		lock := lockedVersions(o.Root, match.Path, wire.ManagerNameOf(match.Manager), lockFilesOf(res), plan)
+		scopes := npmrcRegistries(o.Root, match.Path, wire.ManagerNameOf(match.Manager))
 		if wire.ManagerNameOf(match.Manager) == "npm" {
 			floor, warnings := readReleaseAgeFloor(o.Root, match.Path)
 			plan.Warnings = append(plan.Warnings, warnings...)
@@ -745,6 +746,9 @@ func (r *whatifRun) extractAll() error {
 			if reg, ok := lock.registries[key]; ok && len(d.RegistryURLs) == 0 && d.SkipReason == "" {
 				d.RegistryURLs = []string{reg}
 			}
+			// A scoped npm package is looked up where the project's .npmrc
+			// installs it from, unless the configuration says otherwise.
+			d = scopeRegistry(scopes, d)
 			if d.SkipReason == "" && ignored[d.DepName] {
 				d.SkipReason = "listed in ignoreDeps"
 			}
