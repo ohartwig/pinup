@@ -470,6 +470,12 @@ var mutators = []mutator{
 		"\t\t\td = scopeRegistry(scopes, d)\n", "\t\t\t_ = scopes\n", []string{"./cmd/pinup/"}, false, ""},
 	{141, "delivery", "an .npmrc scope registry overrides the configuration's", "cmd/pinup/npmrc.go",
 		"|| len(d.RegistryURLs) > 0 {", "{", []string{"./cmd/pinup/"}, false, ""},
+	// extractVersion's major/minor/patch groups (2026-12-31): a tag like
+	// VER-2-15-0 read without the dots, or a version group losing to them.
+	{142, "planner", "major/minor/patch groups are not joined with dots", "planner/planner.go",
+		"\t\treturn strings.Join(parts, \".\"), true\n\t}, nil", "\t\treturn strings.Join(parts, \"\"), true\n\t}, nil", []string{"./planner/"}, false, ""},
+	{143, "planner", "a version group does not win over major", "planner/planner.go",
+		"\tif names[\"version\"] {", "\tif names[\"version\"] && !names[\"major\"] {", []string{"./planner/"}, false, ""},
 	// Mergeable options combine across layers as Renovate combines them
 	// (2026-11-12): a repository's partial vulnerabilityAlerts dropped the
 	// runner's labels, schedule and automerge; golang!447 repeated them.

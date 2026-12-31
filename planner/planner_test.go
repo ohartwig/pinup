@@ -358,6 +358,38 @@ func TestExtractVersionAndRecordedScheme(t *testing.T) {
 	}
 }
 
+// extractVersion without a version group reads major, minor and patch
+// groups joined with dots, for tags like VER-2-15-0.
+func TestVersionExtractorSemverGroups(t *testing.T) {
+	cases := []struct {
+		name, pattern, tag, want string
+		ok                       bool
+	}{
+		{"version group unchanged", `^v?(?<version>.+)$`, "v3.11.3", "3.11.3", true},
+		{"major minor patch", `^VER-(?<major>\d+)-(?<minor>\d+)-(?<patch>\d+)$`, "VER-2-15-0", "2.15.0", true},
+		{"major only", `^R(?<major>\d+)$`, "R2", "2", true},
+		{"major and minor", `^v(?<major>\d+)_(?<minor>\d+)$`, "v2_15", "2.15", true},
+		{"optional patch absent", `^VER-(?<major>\d+)-(?<minor>\d+)(?:-(?<patch>\d+))?$`, "VER-2-15", "2.15", true},
+		{"version wins over major", `^(?<major>\d+)-(?<version>[\d.]+)$`, "9-2.15.0", "2.15.0", true},
+		{"no match", `^VER-(?<major>\d+)-(?<minor>\d+)-(?<patch>\d+)$`, "v2.15.0", "", false},
+	}
+	for _, c := range cases {
+		extract, err := VersionExtractor(c.pattern)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		got, ok := extract(c.tag)
+		if got != c.want || ok != c.ok {
+			t.Errorf("%s: %q → (%q, %v), want (%q, %v)", c.name, c.tag, got, ok, c.want, c.ok)
+		}
+	}
+	for _, p := range []string{`^v(.+)$`, `^v(?<minor>\d+)$`} {
+		if _, err := VersionExtractor(p); err == nil || !strings.Contains(err.Error(), "(?<version>...) group") {
+			t.Errorf("%q has neither a version nor a major group and must be refused the same way as before: %v", p, err)
+		}
+	}
+}
+
 // allowedVersions narrows the candidates: a range, a regex, a negated regex.
 func TestAllowedVersionsNarrowsCandidates(t *testing.T) {
 	d := dep("x", "1.0.0", "semver")
