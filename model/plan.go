@@ -226,6 +226,12 @@ type Stats struct {
 	UpdatesFound     int `json:"updatesFound"`
 	UpdatesBlocked   int `json:"updatesBlocked"`
 	BranchesPlanned  int `json:"branchesPlanned"`
+
+	// BranchesForeignCommits counts the branches a run left alone because
+	// they carry commits by somebody other than the bot (BlockForeignCommits):
+	// a warning to alert on apart from failures. Set by the runner, so a
+	// plan that was not executed (whatif) leaves it out.
+	BranchesForeignCommits int `json:"branchesForeignCommits,omitempty"`
 }
 
 // Plan is the primary artefact. Every run produces one before any write.

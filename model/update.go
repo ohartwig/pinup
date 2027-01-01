@@ -216,6 +216,14 @@ const (
 	// error; the branch carries the reason so that a reader of the plan
 	// does not take it for one nobody acted on.
 	BlockPublishFailed BlockReason = "publishFailed"
+	// BlockForeignCommits holds a branch that carries commits by somebody
+	// other than the bot - a person's or an agent's fix pushed onto it.
+	// The branch is theirs now and is not rebuilt; its request stays as
+	// it is. Not a failure: until 2027-01-01 it was publishFailed, and the
+	// full run failed the whole partition job over one branch that was
+	// exactly where its author wanted it. Not settled either: prune keeps
+	// the request.
+	BlockForeignCommits BlockReason = "foreignCommits"
 	// BlockClosedByHand marks a branch whose merge request a person closed
 	// without merging, and whose edits are still exactly what the plan
 	// would open again. Renovate calls that request ignored and does not

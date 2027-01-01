@@ -27,6 +27,7 @@ func TestOnlyTheConfigurationsVerdictsAreSettled(t *testing.T) {
 		{BlockTaskRefused, false},
 		{BlockNothingToRefresh, false},
 		{BlockPublishFailed, false},
+		{BlockForeignCommits, false},
 		{BlockClosedByHand, false},
 		{"", false},
 	} {
