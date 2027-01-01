@@ -8,3 +8,5 @@ import "github.com/ohartwig/pinup/publish"
 var _ publish.Platform = (*Platform)(nil)
 
 var _ publish.ArmWatcher = (*Platform)(nil)
+
+var _ publish.RebaseReader = (*Platform)(nil)

@@ -743,6 +743,7 @@ func runProject(ctx context.Context, o *runOptions, project, repoDir, reportPath
 			ConcurrentLimit:        plan.Limits.PRConcurrentLimit,
 			ConcurrentIgnoreLabels: plan.Limits.PRConcurrentLimitIgnoreLabels,
 			RebaseWhen:             plan.Limits.RebaseWhen,
+			RebaseFailedSecurity:   !plan.Limits.NoRebaseFailedSecurity,
 			Now:                    o.now,
 			Clock:                  time.Now,
 			MergeWatch:             o.platform.Name() == gitlab.Name,
@@ -972,6 +973,23 @@ func summarise(out, errw io.Writer, path string, plan *model.Plan, outcomes []ru
 			line += "  " + o.Message
 		}
 		fmt.Fprintln(out, line)
+	}
+	// Every security request rebaseFailedSecurity judged, rebuilt or not,
+	// with the reason, and the count on one line.
+	judged, rebuilt := 0, 0
+	for _, o := range outcomes {
+		if o.RedRebase == "" {
+			continue
+		}
+		judged++
+		verdict := "kept"
+		if o.RedRebased {
+			verdict, rebuilt = "rebuilt", rebuilt+1
+		}
+		fmt.Fprintf(out, "  failed-security %s %s !%d: %s\n", verdict, o.Branch, o.MRIID, o.RedRebase)
+	}
+	if judged > 0 {
+		fmt.Fprintf(out, "  failed security requests: %d judged, %d rebuilt onto the default branch\n", judged, rebuilt)
 	}
 	for _, w := range plan.Warnings {
 		if w.Stage == "publish" || w.Stage == "apply" || w.Stage == "cache" {

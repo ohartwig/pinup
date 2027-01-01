@@ -380,6 +380,12 @@ type Limits struct {
 	// the one value that changes what the run does (runner.Options.RebaseWhen);
 	// empty otherwise.
 	RebaseWhen string `json:"rebaseWhen,omitempty"`
+	// NoRebaseFailedSecurity is set when the configuration's
+	// rebaseFailedSecurity (pinup's own) is false: a security request
+	// whose pipeline failed is then not rebuilt for a moved base
+	// (runner.Options.RebaseFailedSecurity). Unset, it is, and the plan
+	// does not say so.
+	NoRebaseFailedSecurity bool `json:"noRebaseFailedSecurity,omitempty"`
 }
 
 // Sort puts a plan in canonical order. Determinism is asserted rather than

@@ -25,7 +25,7 @@ path. `schemaVersion` is 1; the fields below are the ones a reader acts on.
 |---|---|
 | `pinupVersion`, `generatedAt` | which pinup planned, when |
 | `repo.path` | the project |
-| `limits` | `prHourlyLimit`, `prConcurrentLimit` as resolved; the runner enforces them |
+| `limits` | `prHourlyLimit`, `prConcurrentLimit` as resolved; the runner enforces them. `rebaseWhen` only when it is `conflicted`, and `noRebaseFailedSecurity: true` only when `rebaseFailedSecurity` is `false` - the values that change what the run does |
 | `dashboard` | whether the dashboard issue is kept and its title |
 | `branching` | `prefix` (`branchPrefix`) and, during a rename, `prefixOld` (`branchPrefixOld`); the runner counts and prunes under both |
 | `deps` | every dependency extracted |

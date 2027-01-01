@@ -261,6 +261,33 @@ type ArmWatcher interface {
 	CancelAutomerge(ctx context.Context, project string, iid int) (MergeRequest, error)
 }
 
+// RebaseReader is what a run needs beyond Platform to rebuild a failed
+// security request whose base moved: the request's head pipeline and the
+// base its diff was taken against, and - as the arm watch reads them - the
+// bot's own identity and every commit's signature, so only a request the
+// bot opened and alone committed to is rebuilt. GitLab implements it.
+type RebaseReader interface {
+	// RebaseState reads the request's head pipeline and diff base.
+	RebaseState(ctx context.Context, project string, iid int) (RebaseState, error)
+	// Self reads the account behind the token and its signing keys.
+	Self(ctx context.Context) (Identity, error)
+	// CommitSignatures reports the platform's verdict on the signature of
+	// every commit on the request.
+	CommitSignatures(ctx context.Context, project string, iid int) ([]CommitSignature, error)
+}
+
+// RebaseState is a request's head pipeline and the base of its diff.
+type RebaseState struct {
+	// PipelineStatus and PipelineSHA are the head pipeline's status
+	// ("failed", "running", ...) and the commit it ran for; both empty
+	// when the request has no pipeline.
+	PipelineStatus, PipelineSHA string
+	// BaseSHA is the commit of the target branch the request's diff was
+	// taken against (GitLab's diff_refs.base_sha); empty when the
+	// platform did not say.
+	BaseSHA string
+}
+
 // Identity is the account behind the platform token - the bot - as the
 // arm watch tells its requests from anyone else's. UserID zero is an
 // identity the platform did not give, and trusts nothing.

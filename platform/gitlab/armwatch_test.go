@@ -249,3 +249,26 @@ func TestCommitSignaturesReadsEveryCommitsVerdictAndKey(t *testing.T) {
 		t.Errorf("%d signature reads, want one per commit", n)
 	}
 }
+
+// RebaseState reads the request once: its head pipeline and the base its
+// diff was taken against. A request without either reads as empty; a
+// request that does not exist is an error.
+func TestRebaseStateReadsPipelineAndDiffBase(t *testing.T) {
+	pf, srv, _ := newFixture(t, "")
+	p := srv.addProject("group/a", "main")
+	p.mrs = []*fakeMR{
+		{iid: 1, state: "opened", sha: "h1", pipelineStatus: "failed", pipelineSHA: "h1", baseSHA: "b1"},
+		{iid: 2, state: "opened", sha: "h2"},
+	}
+	ctx := context.Background()
+	st, err := pf.RebaseState(ctx, "group/a", 1)
+	if err != nil || st.PipelineStatus != "failed" || st.PipelineSHA != "h1" || st.BaseSHA != "b1" {
+		t.Errorf("state %+v %v", st, err)
+	}
+	if st, err := pf.RebaseState(ctx, "group/a", 2); err != nil || st.PipelineStatus != "" || st.BaseSHA != "" {
+		t.Errorf("empty state read as %+v %v", st, err)
+	}
+	if _, err := pf.RebaseState(ctx, "group/a", 9); err == nil {
+		t.Error("a missing request read without an error")
+	}
+}
