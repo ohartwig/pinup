@@ -197,7 +197,7 @@ func TestTheArmWatchArmsADelayedRequestOnlyAfterTheDelay(t *testing.T) {
 				MergeableNow: map[string]bool{k: tc.pipeline == "success"},
 				ArmedByOther: map[string]string{k: tc.other},
 			}
-			got, err := ArmWatch(context.Background(), w, ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, Now: func() time.Time { return opened.Add(tc.after) }})
+			got, err := ArmWatch(context.Background(), asBot(w), ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, BranchPrefix: "pinup/", Now: func() time.Time { return opened.Add(tc.after) }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -240,7 +240,7 @@ func TestTheArmWatchLeavesADelayedRequestItCannotJudgeAlone(t *testing.T) {
 				Authors:      map[string][]string{k: {botEmail}},
 				MergeableNow: map[string]bool{k: true},
 			}
-			got, err := ArmWatch(context.Background(), w, ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, Now: tc.now})
+			got, err := ArmWatch(context.Background(), asBot(w), ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, BranchPrefix: "pinup/", Now: tc.now})
 			if err != nil {
 				t.Fatal(err)
 			}

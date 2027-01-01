@@ -70,6 +70,10 @@ type fakeMR struct {
 	// armedBy is the user who armed an automerge (merge_user); zero is
 	// the bot, 322.
 	armedBy int
+	// authorID is the account that opened the request; commitSHAs the
+	// ids of its commits, in the order of commitAuthors ("c" past the end).
+	authorID   int
+	commitSHAs []string
 }
 
 // fakeNote is one note on a merge request; system notes are GitLab's own
@@ -82,13 +86,18 @@ type fakeNote struct {
 }
 
 func (m *fakeMR) toJSON() mrJSON {
-	return mrJSON{
+	j := mrJSON{
 		IID: m.iid, State: m.state, SourceBranch: m.sourceBranch, TargetBranch: m.targetBranch,
 		Title: m.title, Description: m.description, Labels: append([]string(nil), m.labels...),
 		SHA: cmp.Or(m.recordedSHA, m.sha), WebURL: m.webURL, Automerge: m.automerge,
 		DetailedMergeStatus: m.detailedMergeStatus, HasConflicts: m.hasConflicts, Draft: m.draft,
 		CreatedAt: m.createdAt, UpdatedAt: m.updatedAt, MergedAt: m.mergedAt,
 	}
+	j.Author.ID = m.authorID
+	if m.authorID != 0 {
+		j.Author.Username = fmt.Sprintf("user%d", m.authorID)
+	}
+	return j
 }
 
 // fakeProject is one project's state: its merge requests and any recorded
@@ -121,6 +130,8 @@ type fakeProject struct {
 	createRejectStatus int
 	// branches answers the branches API: name -> head commit.
 	branches map[string]string
+	// signatureDocs, when it has the sha, is the whole signature answer.
+	signatureDocs map[string]map[string]any
 }
 
 // requestLog is one request the fake received, kept so tests can assert on
@@ -145,6 +156,9 @@ type gitlabServer struct {
 	// beforeGitLab195 answers 404 on cancel_auto_merge, the endpoint GitLab
 	// 19.5 added; only cancel_merge_when_pipeline_succeeds exists.
 	beforeGitLab195 bool
+	// gpgKeyIDs and sshKeyIDs are the token's own signing keys,
+	// /user/gpg_keys and /user/keys.
+	gpgKeyIDs, sshKeyIDs []int
 }
 
 func newGitlabServer(token string) *gitlabServer {
@@ -237,6 +251,19 @@ func (s *gitlabServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// the estate; issues carry their author.
 	if r.URL.Path == "/api/v4/user" && r.Method == http.MethodGet {
 		writeJSON(w, http.StatusOK, map[string]any{"id": 322, "username": "renovate-bot"})
+		return
+	}
+
+	if (r.URL.Path == "/api/v4/user/gpg_keys" || r.URL.Path == "/api/v4/user/keys") && r.Method == http.MethodGet {
+		ids := s.sshKeyIDs
+		if r.URL.Path == "/api/v4/user/gpg_keys" {
+			ids = s.gpgKeyIDs
+		}
+		var all []any
+		for _, id := range ids {
+			all = append(all, map[string]any{"id": id, "key": "public key"})
+		}
+		writePage(w, r, all)
 		return
 	}
 
@@ -459,8 +486,12 @@ func (s *gitlabServer) serveOneMergeRequest(w http.ResponseWriter, r *http.Reque
 	if sub == "commits" && r.Method == http.MethodGet {
 		s.mu.Lock()
 		var all []any
-		for _, a := range mr.commitAuthors {
-			all = append(all, map[string]any{"id": "c", "author_email": a})
+		for i, a := range mr.commitAuthors {
+			id := "c"
+			if i < len(mr.commitSHAs) {
+				id = mr.commitSHAs[i]
+			}
+			all = append(all, map[string]any{"id": id, "author_email": a})
 		}
 		s.mu.Unlock()
 		writePage(w, r, all)
@@ -609,8 +640,13 @@ func (s *gitlabServer) serveSignature(w http.ResponseWriter, proj *fakeProject, 
 		return
 	}
 	s.mu.Lock()
+	doc, full := proj.signatureDocs[sha]
 	status, ok := proj.signatures[sha]
 	s.mu.Unlock()
+	if full {
+		writeJSON(w, http.StatusOK, doc)
+		return
+	}
 	if !ok {
 		w.WriteHeader(http.StatusNotFound)
 		return

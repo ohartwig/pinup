@@ -221,7 +221,7 @@ func TestTheArmWatchMergesAWindowedRequestOnlyInsideItsWindow(t *testing.T) {
 				MergeableNow: map[string]bool{k: true},
 				ArmedByOther: map[string]string{k: tc.other},
 			}
-			got, err := ArmWatch(context.Background(), w, ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, Now: func() time.Time { return berlin(t, tc.at) }})
+			got, err := ArmWatch(context.Background(), asBot(w), ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, BranchPrefix: "pinup/", Now: func() time.Time { return berlin(t, tc.at) }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -254,7 +254,7 @@ func TestTheArmWatchWithoutAClockLeavesWindowedRequestsAlone(t *testing.T) {
 		Authors:      map[string][]string{k: {botEmail}},
 		MergeableNow: map[string]bool{k: true},
 	}
-	got, err := ArmWatch(context.Background(), w, ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail})
+	got, err := ArmWatch(context.Background(), asBot(w), ArmWatchOptions{Label: "pinup", AuthorEmail: botEmail, BranchPrefix: "pinup/"})
 	if err != nil {
 		t.Fatal(err)
 	}

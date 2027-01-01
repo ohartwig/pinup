@@ -307,6 +307,19 @@ default `PINUP_GIT_EMAIL`) and on which no person canceled the automatic
 merge. One line per request, the counts and the API calls at the end; a
 request that could not be read fails the pass. GitLab only.
 
+The label, the marker and a commit's author email are text any Developer of
+the project can write, so none of them makes a request the bot's. Before
+anything else the watch reads the account behind its token (`GET /user` and
+that account's GPG and SSH keys, once per pass) and refuses - never arms,
+never merges, and takes back an arm the bot set - every request that was not
+opened by that account, whose source branch is not under the bot's prefix
+(`--branch-prefix`, default `pinup/`), or, before it arms, any of whose
+commits is not signed by one of the bot's own keys as GitLab verified it
+(`verification_status` `verified` and the key's id among the account's keys).
+The bot signs every commit with its GPG key; `--allow-unsigned-commits`
+turns the signature check off for a bot that does not. An identity the watch
+cannot read fails the pass; an empty prefix is refused at the start.
+
 A request whose merge waits for a window carries it in the marker,
 `<!-- pinup:automerge direct tz=Europe/Berlin schedule=* 3-5 * * * -->`,
 and the watch judges it against the clock before anything else: outside the

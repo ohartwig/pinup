@@ -79,6 +79,103 @@ func (p *Platform) CommitAuthors(ctx context.Context, project string, iid int) (
 	return out, nil
 }
 
+// Self reads GET /user, then the account's signing keys from
+// GET /user/gpg_keys and GET /user/keys: three calls, once per pass. The
+// keys' ids are what a commit's signature names (gpg_key_id, key.id).
+func (p *Platform) Self(ctx context.Context) (publish.Identity, error) {
+	resp, err := p.do(ctx, http.MethodGet, p.base+"/api/v4/user", nil)
+	if err != nil {
+		return publish.Identity{}, err
+	}
+	if err := classifyToken(resp, "read its own user"); err != nil {
+		return publish.Identity{}, err
+	}
+	var user struct {
+		ID       int    `json:"id"`
+		Username string `json:"username"`
+	}
+	if err := json.Unmarshal(resp.body, &user); err != nil || user.ID == 0 {
+		return publish.Identity{}, fmt.Errorf("gitlab: decode /user: %v", err)
+	}
+	type key struct {
+		ID int `json:"id"`
+	}
+	gpg, err := p.pages[key](ctx, p.base+"/api/v4/user/gpg_keys", url.Values{}, "(the token's GPG keys)")
+	if err != nil {
+		return publish.Identity{}, err
+	}
+	ssh, err := p.pages[key](ctx, p.base+"/api/v4/user/keys", url.Values{}, "(the token's SSH keys)")
+	if err != nil {
+		return publish.Identity{}, err
+	}
+	out := publish.Identity{UserID: user.ID, Username: user.Username}
+	for _, k := range gpg {
+		out.GPGKeyIDs = append(out.GPGKeyIDs, k.ID)
+	}
+	for _, k := range ssh {
+		out.SSHKeyIDs = append(out.SSHKeyIDs, k.ID)
+	}
+	return out, nil
+}
+
+// CommitSignatures walks GET /merge_requests/:iid/commits and reads
+// GET /repository/commits/:sha/signature for each: one call for the list
+// and one per commit. A 404 on the signature is GitLab's "no signature".
+//
+// The answer as measured on devops/koh-gitops!17870 and
+// devops/rpm-packages!889 (2027-01-01), the bot's GPG key:
+//
+//	{"signature_type":"PGP","verification_status":"verified","gpg_key_id":17,...}
+//
+// An SSH signature names its key as {"key":{"id":...}} instead.
+func (p *Platform) CommitSignatures(ctx context.Context, project string, iid int) ([]publish.CommitSignature, error) {
+	type commit struct {
+		ID string `json:"id"`
+	}
+	items, err := p.pages[commit](ctx, p.mrURL(project, iid)+"/commits", url.Values{}, project)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]publish.CommitSignature, 0, len(items))
+	for _, c := range items {
+		if c.ID == "" {
+			return nil, fmt.Errorf("gitlab: %q !%d lists a commit without an id", project, iid)
+		}
+		u := fmt.Sprintf("%s/api/v4/projects/%s/repository/commits/%s/signature", p.base, url.PathEscape(project), url.PathEscape(c.ID))
+		resp, err := p.do(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return nil, err
+		}
+		if resp.status == http.StatusNotFound {
+			out = append(out, publish.CommitSignature{SHA: c.ID, Status: "unsigned"})
+			continue
+		}
+		if err := classify(resp, project); err != nil {
+			return nil, err
+		}
+		var sig struct {
+			Type     string `json:"signature_type"`
+			Status   string `json:"verification_status"`
+			GPGKeyID int    `json:"gpg_key_id"`
+			Key      *struct {
+				ID int `json:"id"`
+			} `json:"key"`
+		}
+		if err := json.Unmarshal(resp.body, &sig); err != nil {
+			return nil, fmt.Errorf("gitlab: decode signature for %s@%q: %w", c.ID, project, err)
+		}
+		s := publish.CommitSignature{SHA: c.ID, Type: sig.Type, Status: sig.Status}
+		switch {
+		case sig.Type == "PGP":
+			s.KeyID = sig.GPGKeyID
+		case sig.Type == "SSH" && sig.Key != nil:
+			s.KeyID = sig.Key.ID
+		}
+		out = append(out, s)
+	}
+	return out, nil
+}
+
 // AutomergeCanceledBy reads the request's system notes. GitLab writes
 // "canceled the automatic merge" as the user who canceled it; "aborted the
 // automatic merge because ..." is GitLab's own doing on a push and is not a

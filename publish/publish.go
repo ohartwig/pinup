@@ -89,6 +89,12 @@ type MergeRequest struct {
 	Draft     bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// AuthorID and AuthorUsername name the account that opened the
+	// request, as the platform records it - not a commit's author email,
+	// which anyone who pushes can write. Zero and empty when the platform
+	// did not say.
+	AuthorID       int
+	AuthorUsername string
 	// Project is the request's project path. Set by the estate-wide
 	// listing (ArmWatcher.OpenLabelled), where requests of many projects
 	// come back together; empty where the caller named the project.
@@ -223,8 +229,16 @@ type ArmWatcher interface {
 	// HeadPipeline reports the request's head pipeline: its status and the
 	// commit it ran for, both empty when there is none yet.
 	HeadPipeline(ctx context.Context, project string, iid int) (status, sha string, err error)
+	// Self reads the account behind the token: its user and the signing
+	// keys registered to it. The arm watch reads it once per pass and
+	// acts only on requests that account opened and signed.
+	Self(ctx context.Context) (Identity, error)
 	// CommitAuthors lists the author email of every commit on the request.
 	CommitAuthors(ctx context.Context, project string, iid int) ([]string, error)
+	// CommitSignatures reports the platform's verdict on the signature of
+	// every commit on the request, one entry per commit; an unsigned
+	// commit is Status "unsigned".
+	CommitSignatures(ctx context.Context, project string, iid int) ([]CommitSignature, error)
 	// AutomergeCanceledBy names the users other than the token's own who
 	// canceled the automatic merge of the request - a person's answer.
 	AutomergeCanceledBy(ctx context.Context, project string, iid int) ([]string, error)
@@ -245,6 +259,34 @@ type ArmWatcher interface {
 	// reports the request afterwards. An arm somebody else set is theirs:
 	// it stays, Automerge stays true and AutomergeRefused names who.
 	CancelAutomerge(ctx context.Context, project string, iid int) (MergeRequest, error)
+}
+
+// Identity is the account behind the platform token - the bot - as the
+// arm watch tells its requests from anyone else's. UserID zero is an
+// identity the platform did not give, and trusts nothing.
+type Identity struct {
+	UserID   int
+	Username string
+	// GPGKeyIDs and SSHKeyIDs are the platform's own ids of the signing
+	// keys registered to the account. A key belongs to one account only,
+	// so a verified signature by one of them is the account's.
+	GPGKeyIDs []int
+	SSHKeyIDs []int
+}
+
+// CommitSignature is the platform's verdict on one commit's signature.
+type CommitSignature struct {
+	SHA string
+	// Type is the signature's kind as the platform names it: "PGP",
+	// "SSH" or "X509"; empty for an unsigned commit.
+	Type string
+	// Status is the platform's verification_status: "verified" only when
+	// the key belongs to an account whose verified email is the commit's
+	// committer email; "unsigned" when there is no signature at all.
+	Status string
+	// KeyID is the platform's id of the GPG or SSH key that made the
+	// signature; zero when it did not say.
+	KeyID int
 }
 
 // Issue is an issue on the platform, as much of it as pinup reads back.

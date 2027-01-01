@@ -954,6 +954,11 @@ type mrJSON struct {
 	References struct {
 		Full string `json:"full"`
 	} `json:"references"`
+	// Author is the account that opened the request.
+	Author struct {
+		ID       int    `json:"id"`
+		Username string `json:"username"`
+	} `json:"author"`
 }
 
 func toPublish(m mrJSON) publish.MergeRequest {
@@ -976,6 +981,10 @@ func toPublish(m mrJSON) publish.MergeRequest {
 		Draft:        m.Draft,
 		CreatedAt:    m.CreatedAt,
 		UpdatedAt:    m.UpdatedAt,
+		// Who opened the request: what the arm watch trusts, where a
+		// commit's author email is only what the pusher wrote.
+		AuthorID:       m.Author.ID,
+		AuthorUsername: m.Author.Username,
 	}
 }
 
