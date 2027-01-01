@@ -1,3 +1,9 @@
+## [0.79.2](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.79.1...v0.79.2) (2027-01-01)
+
+### :bug: Fixes
+
+* **run:** skip a project with merge requests off or an empty repository ([bc05865](https://git.ole-hartwig.eu/pinup/pinup/commit/bc05865bb9d0f40aaf61a2079f7af21d04be5b2e))
+
 ## [0.79.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.79.0...v0.79.1) (2027-01-01)
 
 ### :bug: Fixes
