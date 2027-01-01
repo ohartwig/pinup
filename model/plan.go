@@ -232,7 +232,26 @@ type Stats struct {
 	// a warning to alert on apart from failures. Set by the runner, so a
 	// plan that was not executed (whatif) leaves it out.
 	BranchesForeignCommits int `json:"branchesForeignCommits,omitempty"`
+	// ProjectsSkipped is 1 in the report of a project the run skipped
+	// (Plan.Skipped says why) and absent otherwise, so that summing the
+	// reports of a partition counts the skipped projects.
+	ProjectsSkipped int `json:"projectsSkipped,omitempty"`
 }
+
+// SkipReason says why a run skipped a whole project instead of planning it.
+type SkipReason string
+
+const (
+	// SkipMergeRequestsDisabled: the project has merge requests switched
+	// off. Nothing the run would open can be opened, and GitLab answers
+	// every merge-request call with 403. Measured 2027-01-01: a freshly
+	// created mirror project with merge requests off failed the devops
+	// partition's run on all three attempts.
+	SkipMergeRequestsDisabled SkipReason = "mergeRequestsDisabled"
+	// SkipEmptyRepository: the repository has no commit (or no default
+	// branch) yet - nothing to read and nothing to branch from.
+	SkipEmptyRepository SkipReason = "emptyRepository"
+)
 
 // Plan is the primary artefact. Every run produces one before any write.
 type Plan struct {
@@ -245,6 +264,10 @@ type Plan struct {
 	Partition    string `json:"partition,omitempty"`
 
 	Repo RepoRef `json:"repo"`
+	// Skipped, when set, says the run skipped the project as a whole and
+	// why; such a plan has no dependencies, updates or branches, and its
+	// stats.projectsSkipped is 1.
+	Skipped SkipReason `json:"skipped,omitempty"`
 
 	// Limits are the run-wide caps the configuration set; the runner
 	// enforces them and records what they held.
