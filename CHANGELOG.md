@@ -1,3 +1,13 @@
+## [0.79.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.79.0...v0.79.1) (2027-01-01)
+
+### :bug: Fixes
+
+* **runner:** leave a branch with foreign commits as a warning, not a failure ([c4e15f9](https://git.ole-hartwig.eu/pinup/pinup/commit/c4e15f97d274da1e98ddf511883229c6fff206a0))
+
+### :white_check_mark: Tests
+
+* **runner:** expect a held outcome for a branch with foreign commits ([2d31638](https://git.ole-hartwig.eu/pinup/pinup/commit/2d316387e077f784d939599947775647e2dfb8ce))
+
 ## [0.79.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.78.1...v0.79.0) (2027-01-01)
 
 ### :sparkles: Features
