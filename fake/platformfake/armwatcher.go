@@ -27,6 +27,12 @@ type ArmWatcher struct {
 	Pipelines map[string]Pipeline
 	Authors   map[string][]string
 	Cancels   map[string][]string
+	// Identity is what Self reports, SelfErr fails it. Signatures
+	// answers CommitSignatures, keyed "project!iid"; a missing key is no
+	// commits.
+	Identity   publish.Identity
+	SelfErr    error
+	Signatures map[string][]publish.CommitSignature
 	// NotYet names the requests ArmAutomerge leaves unarmed without a
 	// refusal; Refuse answers with that refusal. Every other request is
 	// armed - or merged, with direct and MergeableNow.
@@ -81,6 +87,23 @@ func (a *ArmWatcher) HeadPipeline(_ context.Context, project string, iid int) (s
 	}
 	p := a.Pipelines[k]
 	return p.Status, p.SHA, nil
+}
+
+func (a *ArmWatcher) Self(context.Context) (publish.Identity, error) {
+	a.record("Self")
+	if a.SelfErr != nil {
+		return publish.Identity{}, a.SelfErr
+	}
+	return a.Identity, nil
+}
+
+func (a *ArmWatcher) CommitSignatures(_ context.Context, project string, iid int) ([]publish.CommitSignature, error) {
+	k := key(project, iid)
+	a.record("CommitSignatures " + k)
+	if a.ReadErr != nil {
+		return nil, a.ReadErr
+	}
+	return a.Signatures[k], nil
 }
 
 func (a *ArmWatcher) CommitAuthors(_ context.Context, project string, iid int) ([]string, error) {

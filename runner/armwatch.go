@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -155,8 +156,18 @@ type ArmWatchOptions struct {
 	// every project the listing returns.
 	Only *glob.Set
 	// AuthorEmail is the bot's commit identity. A request with a commit by
-	// anyone else was taken over by a person and is theirs.
+	// anyone else was taken over by a person and is theirs. It is what the
+	// pusher wrote, not proof: the request's author, its branch and the
+	// commits' signatures are (BranchPrefix, AllowUnsignedCommits).
 	AuthorEmail string
+	// BranchPrefix is the bot's branchPrefix ("pinup/"). A request from any
+	// other source branch is not the bot's and is refused; empty refuses
+	// every request, since no branch can be told to be the bot's.
+	BranchPrefix string
+	// AllowUnsignedCommits turns off the check that every commit of a
+	// request carries a signature the platform verified as one of the
+	// bot's own keys. Off by default: the bot signs every commit (GPG).
+	AllowUnsignedCommits bool
 	// Now reads the clock for a request whose merge waits for a window;
 	// nil leaves every such request alone, since no window can be judged.
 	Now func() time.Time
@@ -193,32 +204,99 @@ func (r ArmResult) String() string {
 // description says what the run decided (the marker), the platform says
 // whether the moment has come.
 //
+// The label, the marker and a commit's author email are all text a
+// Developer of the project can write. What makes a request the bot's is
+// what the platform records and a person cannot forge: the account that
+// opened it (the token's own, read once per pass), a source branch under
+// the bot's prefix, and every commit signed by one of the bot's own keys
+// as the platform verified it. A request that fails any of them is
+// refused and never armed or merged; an arm already on it is taken back.
+//
 // It is idempotent - a request already armed, or not ready, is left as it
-// is - and every request it reads costs at most five calls, in order of
-// what rules the most out first.
+// is - and every request it reads costs at most six calls plus one per
+// commit, in order of what rules the most out first; the pass adds the
+// three that read the bot's identity.
 func ArmWatch(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions) ([]ArmResult, error) {
 	open, err := w.OpenLabelled(ctx, o.Label)
 	if err != nil {
 		return nil, err
+	}
+	bot, err := w.Self(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the bot's own identity: %w", err)
 	}
 	var out []ArmResult
 	for _, mr := range open {
 		if mr.Project == "" || (o.Only != nil && !o.Only.Match(mr.Project)) {
 			continue
 		}
-		out = append(out, armOne(ctx, w, o, mr))
+		out = append(out, armOne(ctx, w, o, bot, mr))
 	}
 	return out, nil
 }
 
-func armOne(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions, mr publish.MergeRequest) ArmResult {
+// notTheBots says why the listing alone shows a request is not the bot's:
+// opened by another account, or from a branch outside the bot's prefix.
+// Empty when both hold. An identity or prefix the watch does not know
+// refuses, never accepts.
+func notTheBots(o ArmWatchOptions, bot publish.Identity, mr publish.MergeRequest) string {
+	switch {
+	case bot.UserID == 0:
+		return "the bot's own user is unknown, so no request can be told to be the bot's"
+	case mr.AuthorID != bot.UserID:
+		return fmt.Sprintf("opened by %s (user %d), not by the bot %s (user %d)", cmp.Or(mr.AuthorUsername, "an unknown user"), mr.AuthorID, bot.Username, bot.UserID)
+	case o.BranchPrefix == "":
+		return "the bot's branch prefix is unknown, so no branch can be told to be the bot's"
+	case !strings.HasPrefix(mr.SourceBranch, o.BranchPrefix):
+		return fmt.Sprintf("source branch %q is not under the bot's prefix %q", mr.SourceBranch, o.BranchPrefix)
+	}
+	return ""
+}
+
+// notBotSigned says which commit is not signed by one of the bot's keys as
+// the platform verified it; empty when every commit is.
+func notBotSigned(sigs []publish.CommitSignature, bot publish.Identity) string {
+	if len(sigs) == 0 {
+		return "no commit signatures read"
+	}
+	for _, s := range sigs {
+		var keys []int
+		switch s.Type {
+		case "PGP":
+			keys = bot.GPGKeyIDs
+		case "SSH":
+			keys = bot.SSHKeyIDs
+		}
+		switch {
+		case s.Status != "verified":
+			return fmt.Sprintf("commit %s is %s, not verified-signed by the bot", short(s.SHA), cmp.Or(s.Status, "of unknown signature"))
+		case s.KeyID == 0 || !slices.Contains(keys, s.KeyID):
+			return fmt.Sprintf("commit %s is signed (%s) with key %d, which is not one of the bot's", short(s.SHA), cmp.Or(s.Type, "unknown type"), s.KeyID)
+		}
+	}
+	return ""
+}
+
+func armOne(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions, bot publish.Identity, mr publish.MergeRequest) ArmResult {
 	res := ArmResult{Project: mr.Project, IID: mr.IID, Action: "skipped"}
 	skip := func(why string) ArmResult { res.Reason = why; return res }
+	refuse := func(why string) ArmResult {
+		res.Action, res.Reason = "refused", "not the bot's request: "+why
+		if mr.Automerge {
+			return disarm(ctx, w, mr, res, "not the bot's request")
+		}
+		return res
+	}
 	m, wanted := readMarker(mr.Description)
 	direct, window := m.direct, m.window
 	windowed := len(window.Raw) > 0
 	if !wanted {
 		return skip("no automerge marker")
+	}
+	// Judged before anything else, from the listing alone: a request that
+	// is not the bot's is neither armed nor merged, nor left armed.
+	if why := notTheBots(o, bot, mr); why != "" {
+		return refuse(why)
 	}
 	if m.delay > 0 {
 		// Judged first, like the window: before the delay has passed the
@@ -301,6 +379,21 @@ func armOne(ctx context.Context, w publish.ArmWatcher, o ArmWatchOptions, mr pub
 	for _, a := range authors {
 		if !strings.EqualFold(a, o.AuthorEmail) {
 			return skip("carries a commit by " + a + "; left to them")
+		}
+	}
+	// The author email is what the pusher wrote; the signature is what
+	// only the bot's key makes. A request already armed was left above:
+	// its arm is bound to the head it was armed for, and a push on top of
+	// it makes GitLab abort the arm, so the next pass judges the new head
+	// here.
+	if !o.AllowUnsignedCommits {
+		sigs, err := w.CommitSignatures(ctx, mr.Project, mr.IID)
+		if err != nil {
+			res.Action, res.Reason = "failed", "signatures: "+err.Error()
+			return res
+		}
+		if why := notBotSigned(sigs, bot); why != "" {
+			return refuse(why)
 		}
 	}
 	people, err := w.AutomergeCanceledBy(ctx, mr.Project, mr.IID)

@@ -34,8 +34,13 @@ func cmdArmWatch(args []string, out, errw io.Writer) error {
 	label := fs.String("label", "pinup", "the label every merge request of the bot carries")
 	filter := fs.String("filter", "", `act only on projects matching these globs, a JSON list with ! negations (the runner's live filter)`)
 	author := fs.String("author-email", os.Getenv("PINUP_GIT_EMAIL"), "the bot's commit email; a request with a commit by anyone else is left alone (default $PINUP_GIT_EMAIL)")
+	prefix := fs.String("branch-prefix", "pinup/", "the bot's branchPrefix; a request from any other source branch is refused")
+	allowUnsigned := fs.Bool("allow-unsigned-commits", false, "arm requests whose commits are not all verified-signed by the bot's own keys (off: every commit must be)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *prefix == "" {
+		return fmt.Errorf("arm-watch: --branch-prefix must not be empty: without it no request can be told to be the bot's")
 	}
 	if *author == "" {
 		return fmt.Errorf("arm-watch: --author-email (or PINUP_GIT_EMAIL) is required: without it no request can be told from one a person took over")
@@ -56,7 +61,9 @@ func cmdArmWatch(args []string, out, errw io.Writer) error {
 		return fmt.Errorf("arm-watch: a GitLab instance and the bot's access token are required: set PINUP_GITLAB_URL (or CI_SERVER_URL) and PINUP_GITLAB_TOKEN")
 	}
 	platform := gitlab.New(env.URL, nil, gitlab.Token{Value: env.Token, Header: env.Header})
-	return armWatch(context.Background(), platform, platform.Calls, runner.ArmWatchOptions{Label: *label, Only: only, AuthorEmail: *author, Now: time.Now}, out)
+	return armWatch(context.Background(), platform, platform.Calls, runner.ArmWatchOptions{
+		Label: *label, Only: only, AuthorEmail: *author, BranchPrefix: *prefix, AllowUnsignedCommits: *allowUnsigned, Now: time.Now,
+	}, out)
 }
 
 // armWatch is cmdArmWatch without the environment: one pass, one line per

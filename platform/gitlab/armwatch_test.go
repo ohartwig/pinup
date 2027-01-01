@@ -172,3 +172,80 @@ func TestCancelAutomergeTakesBackOnlyTheBotsArm(t *testing.T) {
 		t.Errorf("cancel_auto_merge called %d times, want 1", n)
 	}
 }
+
+// The listing carries who opened each request: the account id the arm
+// watch compares with its own, not a commit's author email.
+func TestOpenLabelledCarriesTheRequestsAuthor(t *testing.T) {
+	pf, srv, _ := newFixture(t, "")
+	p := srv.addProject("group/a", "main")
+	p.mrs = []*fakeMR{
+		{iid: 1, state: "opened", labels: []string{"pinup"}, sourceBranch: "pinup/x", authorID: 322},
+		{iid: 2, state: "opened", labels: []string{"pinup"}, sourceBranch: "pinup/y", authorID: 77},
+	}
+	got, err := pf.OpenLabelled(context.Background(), "pinup")
+	if err != nil || len(got) != 2 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if got[0].AuthorID != 322 || got[0].AuthorUsername != "user322" || got[0].SourceBranch != "pinup/x" || got[1].AuthorID != 77 {
+		t.Errorf("author not carried: %+v", got)
+	}
+}
+
+// Self is the token's user and its signing keys, every page of each.
+func TestSelfReadsTheTokensUserAndItsSigningKeys(t *testing.T) {
+	pf, srv, _ := newFixture(t, "")
+	srv.gpgKeyIDs = []int{17, 18, 19}
+	srv.sshKeyIDs = []int{40}
+	got, err := pf.Self(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.UserID != 322 || got.Username != "renovate-bot" || !slices.Equal(got.GPGKeyIDs, []int{17, 18, 19}) || !slices.Equal(got.SSHKeyIDs, []int{40}) {
+		t.Errorf("self %+v", got)
+	}
+	if n := srv.requestCountOf("GET", "/api/v4/user/gpg_keys"); n != 2 {
+		t.Errorf("%d GPG key pages read, want 2 (page size 2, three keys)", n)
+	}
+}
+
+// A token the platform refuses is no identity: the pass fails rather
+// than acting on a guess.
+func TestSelfFailsWhenTheTokenIsRefused(t *testing.T) {
+	pf, srv, _ := newFixture(t, "bot-token")
+	srv.token = "another-token"
+	if _, err := pf.Self(context.Background()); err == nil {
+		t.Error("a refused token read as an identity")
+	}
+}
+
+// Every commit's signature, read per commit: GitLab's verdict, the kind,
+// and the key that made it - gpg_key_id for PGP (the answer measured on
+// devops/koh-gitops!17870), key.id for SSH; a 404 is unsigned.
+func TestCommitSignaturesReadsEveryCommitsVerdictAndKey(t *testing.T) {
+	pf, srv, _ := newFixture(t, "")
+	p := srv.addProject("group/a", "main")
+	mr := &fakeMR{iid: 1, state: "opened", sha: "s4"}
+	mr.commitAuthors = []string{"bot@x", "bot@x", "bot@x", "bot@x"}
+	mr.commitSHAs = []string{"s1", "s2", "s3", "s4"}
+	p.mrs = []*fakeMR{mr}
+	p.signatureDocs = map[string]map[string]any{
+		"s1": {"signature_type": "PGP", "verification_status": "verified", "gpg_key_id": 17, "gpg_key_primary_keyid": "CFC2C6C2D19B0A58", "commit_source": "gitaly"},
+		"s2": {"signature_type": "SSH", "verification_status": "verified", "key": map[string]any{"id": 40, "title": "bot"}, "commit_source": "gitaly"},
+		"s3": {"signature_type": "PGP", "verification_status": "unverified", "gpg_key_id": 99},
+	}
+	got, err := pf.CommitSignatures(context.Background(), "group/a", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"s1 PGP verified 17", "s2 SSH verified 40", "s3 PGP unverified 99", "s4  unsigned 0"}
+	var have []string
+	for _, s := range got {
+		have = append(have, fmt.Sprintf("%s %s %s %d", s.SHA, s.Type, s.Status, s.KeyID))
+	}
+	if !slices.Equal(have, want) {
+		t.Errorf("signatures %v, want %v", have, want)
+	}
+	if n := srv.requestCountOf("GET", "/signature"); n != 4 {
+		t.Errorf("%d signature reads, want one per commit", n)
+	}
+}
