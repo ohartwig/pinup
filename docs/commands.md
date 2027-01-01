@@ -78,6 +78,17 @@ authors, not failed` count; the plan report carries the count as
 `stats.branchesForeignCommits` and the branch's updates with the reason
 `foreignCommits`, so it can be alerted on apart from failures.
 
+A project pinup has nothing to do in is skipped as a whole, read from
+the project answer the run fetches anyway: merge requests switched off
+(`mergeRequestsDisabled`) or a repository with no commit or no default
+branch (`emptyRepository`). That is not a failure: the summary prints
+`skipped <project>: <reason>`, the run ends with `run: N of M projects
+skipped (merge requests disabled or empty repository), not failed`, and
+the project's plan report carries `skipped` with the reason and
+`stats.projectsSkipped: 1`, so the partition's reports sum to the count.
+Any other error on the project - a 403 for another reason included -
+still fails it.
+
 A security request whose pipeline failed is rebuilt on the default branch
 once the default branch has moved past the request's base, even where
 `rebaseWhen: conflicted` would keep it - at most once per default-branch

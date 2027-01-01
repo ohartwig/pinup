@@ -25,6 +25,7 @@ path. `schemaVersion` is 1; the fields below are the ones a reader acts on.
 |---|---|
 | `pinupVersion`, `generatedAt` | which pinup planned, when |
 | `repo.path` | the project |
+| `skipped` | only when a `run` skipped the project as a whole: `mergeRequestsDisabled` or `emptyRepository`; the plan then has no dependencies, updates or branches |
 | `limits` | `prHourlyLimit`, `prConcurrentLimit` as resolved; the runner enforces them. `rebaseWhen` only when it is `conflicted`, and `noRebaseFailedSecurity: true` only when `rebaseFailedSecurity` is `false` - the values that change what the run does |
 | `dashboard` | whether the dashboard issue is kept and its title |
 | `branching` | `prefix` (`branchPrefix`) and, during a rename, `prefixOld` (`branchPrefixOld`); the runner counts and prunes under both |
@@ -33,7 +34,7 @@ path. `schemaVersion` is 1; the fields below are the ones a reader acts on.
 | `branches` | the branches the updates compose into |
 | `warnings` | what could not be done and why, by stage |
 | `unmanaged` | with `--coverage` only: pinned versions nothing updates, `{file, line, value}` |
-| `stats` | counts and timings; after a `run`, `branchesForeignCommits` counts the branches left alone for somebody else's commits (absent when none) |
+| `stats` | counts and timings; after a `run`, `branchesForeignCommits` counts the branches left alone for somebody else's commits (absent when none); `projectsSkipped` is 1 in the report of a skipped project (absent otherwise) |
 
 ## deps
 

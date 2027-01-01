@@ -215,6 +215,7 @@ func cmdRun(args []string, out, errw io.Writer) error {
 			return fmt.Errorf("run: --autodiscover matched no project; a partition that scans nothing is a broken partition")
 		}
 		failed := runEach(ctx, one, selected, repositoryConcurrency(os.Getenv), *reportPath, out, errw)
+		reportSkipped(one, len(selected), out)
 		if failed > 0 {
 			return fmt.Errorf("run: %d of %d projects failed", failed, len(selected))
 		}
@@ -491,6 +492,9 @@ type runOptions struct {
 	jobURL string
 	// dashboardFailed counts the dashboards the run could not write.
 	dashboardFailed atomic.Int32
+	// projectsSkipped counts the projects the run skipped as a whole
+	// (skipReason): not failed, and named in the summary.
+	projectsSkipped atomic.Int32
 	// index is the consumer index, updated after every plan; nil means
 	// none is kept. indexMu serialises the projects that feed it.
 	index     *report.Index
@@ -569,6 +573,7 @@ func runReleased(ctx context.Context, o *runOptions, spec string, only *glob.Set
 	o.released = path
 	failed := 0
 	failed = runEach(ctx, o, consumers, repositoryConcurrency(os.Getenv), reportPath, out, errw)
+	reportSkipped(o, len(consumers), out)
 	if failed > 0 {
 		return fmt.Errorf("run: %d of %d consumers failed", failed, len(consumers))
 	}
@@ -702,10 +707,13 @@ func runProject(ctx context.Context, o *runOptions, project, repoDir, reportPath
 	if err != nil {
 		return fmt.Errorf("run: %w", err)
 	}
+	lap("project")
+	if reason := skipReason(proj); reason != "" {
+		return skipProject(o, proj, reason, reportPath, project, out)
+	}
 	if o.base != "" {
 		proj.DefaultBranch = o.base
 	}
-	lap("project")
 
 	opts, err := planOptions(ctx, o, repo, proj, errw)
 	if err != nil {
@@ -766,6 +774,48 @@ func runProject(ctx context.Context, o *runOptions, project, repoDir, reportPath
 	lap("publish")
 	summarise(out, errw, proj.Path, plan, outcomes, took)
 	return narrowedRunFailure(o, proj.Path, outcomes)
+}
+
+// skipReason is why a project is skipped as a whole, or "": merge requests
+// switched off, or a repository with nothing in it. Both come from the
+// project answer the run reads anyway. Until 2027-01-01 such a project ran
+// on, the merge-request listing answered 403, and the project - and the
+// partition job with it - failed on every attempt, for a project pinup has
+// nothing to do in. Every other 403 stays an error.
+func skipReason(proj publish.Project) model.SkipReason {
+	switch {
+	case proj.EmptyRepository:
+		return model.SkipEmptyRepository
+	case proj.MergeRequestsDisabled:
+		return model.SkipMergeRequestsDisabled
+	}
+	return ""
+}
+
+// skipProject records a skipped project: one `skipped <project>: <reason>`
+// line, the run's count, and a report that says so - no dependencies, no
+// updates, stats.projectsSkipped 1 - so that the partition's reports count
+// it. Not a failure.
+func skipProject(o *runOptions, proj publish.Project, reason model.SkipReason, reportPath, project string, out io.Writer) error {
+	o.projectsSkipped.Add(1)
+	fmt.Fprintf(out, "skipped %s: %s\n", proj.Path, reason)
+	plan := &model.Plan{
+		SchemaVersion: model.SchemaVersion,
+		PinupVersion:  version,
+		GeneratedAt:   o.now.UTC(),
+		Repo:          model.RepoRef{Path: proj.Path},
+		Skipped:       reason,
+		Stats:         model.Stats{ProjectsSkipped: 1},
+	}
+	return writeReport(reportPath, project, plan)
+}
+
+// reportSkipped prints the run's count of skipped projects, when there is
+// one.
+func reportSkipped(o *runOptions, total int, out io.Writer) {
+	if n := o.projectsSkipped.Load(); n > 0 {
+		fmt.Fprintf(out, "run: %d of %d projects skipped (merge requests disabled or empty repository), not failed\n", n, total)
+	}
 }
 
 // narrowedRunFailure turns a branch that failed to publish into a failed

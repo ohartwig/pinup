@@ -53,6 +53,13 @@ type Project struct {
 	Path string
 	// DefaultBranch is where merge requests target.
 	DefaultBranch string
+	// MergeRequestsDisabled says the project has merge requests switched
+	// off: nothing the run would open can be opened, and GitLab answers
+	// every merge-request call with 403.
+	MergeRequestsDisabled bool
+	// EmptyRepository says the repository has no commit yet: nothing to
+	// read, nothing to branch from.
+	EmptyRepository bool
 }
 
 // MergeRequest is what the platform knows about one open or closed

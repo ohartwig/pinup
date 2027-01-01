@@ -41,6 +41,10 @@ type Platform struct {
 	Artifacts map[string]string
 	// Projects answers ListProjects.
 	Projects []string
+	// ProjectInfo, when it has the path, is what Project answers for it.
+	ProjectInfo map[string]publish.Project
+	// ProjectErr, when it has the path, is the error Project answers.
+	ProjectErr map[string]error
 	// Issues holds every issue upserted, by title.
 	Issues map[string]publish.Issue
 	// IssueBodies holds the last description per title.
@@ -88,6 +92,12 @@ func (p *Platform) Name() string { return "fake" }
 
 func (p *Platform) Project(_ context.Context, path string) (publish.Project, error) {
 	p.record("Project")
+	if err := p.ProjectErr[path]; err != nil {
+		return publish.Project{}, err
+	}
+	if proj, ok := p.ProjectInfo[path]; ok {
+		return proj, nil
+	}
 	return publish.Project{Path: path, DefaultBranch: "main"}, nil
 }
 

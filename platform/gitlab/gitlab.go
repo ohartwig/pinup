@@ -153,11 +153,26 @@ func (p *Platform) Project(ctx context.Context, path string) (publish.Project, e
 	var payload struct {
 		PathWithNamespace string `json:"path_with_namespace"`
 		DefaultBranch     string `json:"default_branch"`
+		// The same answer says whether merge requests are on and whether
+		// the repository holds anything: no call of its own for either.
+		// merge_requests_enabled is the older spelling, kept by GitLab
+		// beside merge_requests_access_level.
+		MergeRequestsAccessLevel string `json:"merge_requests_access_level"`
+		MergeRequestsEnabled     *bool  `json:"merge_requests_enabled"`
+		EmptyRepo                bool   `json:"empty_repo"`
 	}
 	if err := json.Unmarshal(resp.body, &payload); err != nil {
 		return publish.Project{}, fmt.Errorf("gitlab: decode project %q: %w", path, err)
 	}
-	return publish.Project{Path: payload.PathWithNamespace, DefaultBranch: payload.DefaultBranch}, nil
+	disabled := payload.MergeRequestsAccessLevel == "disabled" ||
+		(payload.MergeRequestsAccessLevel == "" && payload.MergeRequestsEnabled != nil && !*payload.MergeRequestsEnabled)
+	return publish.Project{
+		Path:                  payload.PathWithNamespace,
+		DefaultBranch:         payload.DefaultBranch,
+		MergeRequestsDisabled: disabled,
+		// A repository without a default branch has no commit either.
+		EmptyRepository: payload.EmptyRepo || payload.DefaultBranch == "",
+	}, nil
 }
 
 // FindMergeRequest returns the open merge request for sourceBranch, if any.

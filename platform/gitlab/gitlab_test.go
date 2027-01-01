@@ -134,6 +134,8 @@ type fakeProject struct {
 	branches map[string]string
 	// signatureDocs, when it has the sha, is the whole signature answer.
 	signatureDocs map[string]map[string]any
+	// attrs are further fields of the project answer.
+	attrs map[string]any
 }
 
 // requestLog is one request the fake received, kept so tests can assert on
@@ -332,10 +334,14 @@ func (s *gitlabServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *gitlabServer) serveProject(w http.ResponseWriter, proj *fakeProject) {
-	writeJSON(w, http.StatusOK, map[string]any{
+	doc := map[string]any{
 		"path_with_namespace": proj.pathWithNamespace,
 		"default_branch":      proj.defaultBranch,
-	})
+	}
+	for k, v := range proj.attrs {
+		doc[k] = v
+	}
+	writeJSON(w, http.StatusOK, doc)
 }
 
 func (s *gitlabServer) serveMergeRequests(w http.ResponseWriter, r *http.Request, proj *fakeProject, body []byte) {
@@ -1676,5 +1682,43 @@ func TestCreateMergeRequestConflictWrapsErrAlreadyOpen(t *testing.T) {
 	}
 	if n := srv.requestCountOf(http.MethodPost, "merge_requests"); n != 1 {
 		t.Errorf("%d creates, want 1", n)
+	}
+}
+
+// The project answer says whether merge requests are off and whether the
+// repository is empty, in either spelling GitLab uses; no other request.
+func TestProjectReadsMergeRequestsAndEmptiness(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		attrs    map[string]any
+		disabled bool
+		empty    bool
+	}{
+		{name: "an ordinary project", attrs: map[string]any{"merge_requests_access_level": "enabled", "merge_requests_enabled": true, "empty_repo": false}},
+		{name: "merge requests for members only", attrs: map[string]any{"merge_requests_access_level": "private", "merge_requests_enabled": true}},
+		{name: "merge requests off", attrs: map[string]any{"merge_requests_access_level": "disabled", "merge_requests_enabled": false}, disabled: true},
+		{name: "merge requests off, older spelling only", attrs: map[string]any{"merge_requests_enabled": false}, disabled: true},
+		{name: "an empty repository", attrs: map[string]any{"merge_requests_access_level": "enabled", "empty_repo": true}, empty: true},
+		{name: "neither field: nothing assumed", attrs: nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pf, srv, rt := newFixture(t, "")
+			srv.addProject("group/proj", "main").attrs = tc.attrs
+			proj, err := pf.Project(context.Background(), "group/proj")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if proj.MergeRequestsDisabled != tc.disabled || proj.EmptyRepository != tc.empty {
+				t.Errorf("got %+v, want disabled %v, empty %v", proj, tc.disabled, tc.empty)
+			}
+			if n := rt.Count("git.example.org"); n != 1 {
+				t.Errorf("made %d requests, want 1", n)
+			}
+		})
+	}
+	pf, srv, _ := newFixture(t, "")
+	srv.addProject("group/fresh", "")
+	if proj, err := pf.Project(context.Background(), "group/fresh"); err != nil || !proj.EmptyRepository {
+		t.Errorf("a project without a default branch is empty: %+v, %v", proj, err)
 	}
 }
