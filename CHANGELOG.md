@@ -1,3 +1,13 @@
+## [0.79.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.78.1...v0.79.0) (2027-01-01)
+
+### :sparkles: Features
+
+* **runner:** rebuild a failed security request once the default branch moved past it ([d1ad613](https://git.ole-hartwig.eu/pinup/pinup/commit/d1ad61311e2277f2ebd56a4c99d0f4f2ed2ba335))
+
+### :white_check_mark: Tests
+
+* **runner:** name the current prefix when a branch is under none ([31edc79](https://git.ole-hartwig.eu/pinup/pinup/commit/31edc7918b10920dc4d47abe66a43ad6bf84ebf8))
+
 ## [0.78.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.78.0...v0.78.1) (2027-01-01)
 
 ### :bug: Fixes
