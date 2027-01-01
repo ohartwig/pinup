@@ -414,3 +414,41 @@ func TestControlFingerprintNoticesWhatStatusCannot(t *testing.T) {
 		})
 	}
 }
+
+// Rev resolves the local tracking ref; IsAncestor tells an older base from
+// a newer one, and a commit the checkout does not hold is an error.
+func TestRevAndIsAncestor(t *testing.T) {
+	needGit(t)
+	ctx := context.Background()
+	remote, r := fixture(t)
+	old, err := r.Rev(ctx, "origin/main")
+	if err != nil || len(old) != 40 {
+		t.Fatalf("rev = %q %v", old, err)
+	}
+	seed := filepath.Join(filepath.Dir(remote), "seed")
+	if err := os.WriteFile(filepath.Join(seed, "README"), []byte("x\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustRun(t, seed, "add", "README")
+	mustRun(t, seed, "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "move")
+	mustRun(t, seed, "push", "--quiet", remote, "main")
+	if err := r.Fetch(ctx, "origin", "main"); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := r.Rev(ctx, "origin/main")
+	if err != nil || moved == old {
+		t.Fatalf("moved rev = %q %v", moved, err)
+	}
+	if ok, err := r.IsAncestor(ctx, old, moved); err != nil || !ok {
+		t.Errorf("old base before the moved one: %v %v", ok, err)
+	}
+	if ok, err := r.IsAncestor(ctx, moved, old); err != nil || ok {
+		t.Errorf("moved base before the old one: %v %v", ok, err)
+	}
+	if _, err := r.IsAncestor(ctx, strings.Repeat("0", 40), moved); err == nil {
+		t.Error("an unknown commit read without an error")
+	}
+	if _, err := r.Rev(ctx, "origin/nothing"); err == nil {
+		t.Error("an unknown ref resolved")
+	}
+}

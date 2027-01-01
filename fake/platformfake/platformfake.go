@@ -64,8 +64,16 @@ type Platform struct {
 	// update after a request was created, as GitLab does once the pipeline
 	// exists; zero arms it on creation.
 	ArmAfter int
-	updates  int
-	nextIID  int
+	// States, Identity and Signatures answer publish.RebaseReader, the
+	// first and last by request iid.
+	States     map[int]publish.RebaseState
+	Identity   publish.Identity
+	Signatures map[int][]publish.CommitSignature
+	// StateErr, SelfErr and SignaturesErr fail the respective read.
+	StateErr, SelfErr, SignaturesErr error
+
+	updates int
+	nextIID int
 }
 
 var _ publish.Platform = (*Platform)(nil)

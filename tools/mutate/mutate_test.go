@@ -489,6 +489,16 @@ var mutators = []mutator{
 		"if subOK && existingOK && mergeKeys[k] {", "if false && subOK && existingOK && mergeKeys[k] {", []string{"./config/preset/", "./cmd/pinup/"}, false, ""},
 	{121, "config", "only packageRules, customManagers and description concatenate", "config/preset/preset.go",
 		"func isConcat(k string) bool { return concatKeys[k] }", "func isConcat(k string) bool {\n\treturn k == \"packageRules\" || k == \"customManagers\" || k == \"description\"\n}", []string{"./config/preset/"}, false, ""},
+	// A failed security request behind the default branch (2027-01-01,
+	// devops/rpm-packages: four security requests red for two days on a
+	// base that predated the fix on main): rebuilt once per default-branch
+	// commit, only when it failed, only when it is the bot's alone.
+	{146, "redrebase", "a failed security request is rebuilt onto the same commit again", "runner/redrebase.go",
+		"\tcase prior == main:\n", "\tcase false:\n", []string{"./runner/"}, false, ""},
+	{147, "redrebase", "a security request that did not fail is rebuilt", "runner/redrebase.go",
+		"\tcase st.PipelineStatus != \"failed\":", "\tcase false && st.PipelineStatus != \"failed\":", []string{"./runner/"}, false, ""},
+	{148, "redrebase", "a request with a commit not signed by the bot is rebuilt", "runner/redrebase.go",
+		"\tif why := notBotSigned(sigs, *r.bot); why != \"\" {", "\tif why := notBotSigned(sigs, *r.bot); false && why != \"\" {", []string{"./runner/"}, false, ""},
 }
 
 func TestMutatorTableIsWellFormed(t *testing.T) {

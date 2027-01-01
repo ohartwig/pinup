@@ -388,6 +388,25 @@ func (r *Repo) ForeignAuthors(ctx context.Context, base, branch string, who Iden
 	return foreign, nil
 }
 
+// Rev resolves a ref - "origin/main", a commit - to its commit id as the
+// local checkout holds it.
+func (r *Repo) Rev(ctx context.Context, ref string) (string, error) {
+	return r.run(ctx, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+}
+
+// IsAncestor reports whether commit a is an ancestor of commit b (or b
+// itself). A commit the checkout does not hold is an error, never a no.
+func (r *Repo) IsAncestor(ctx context.Context, a, b string) (bool, error) {
+	_, err := r.run(ctx, "merge-base", "--is-ancestor", a, b)
+	if err == nil {
+		return true, nil
+	}
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok && exit.ExitCode() == 1 {
+		return false, nil
+	}
+	return false, err
+}
+
 // SameTree reports whether two commits have identical trees.
 func (r *Repo) SameTree(ctx context.Context, a, b string) (bool, error) {
 	ta, err := r.run(ctx, "rev-parse", a+"^{tree}")

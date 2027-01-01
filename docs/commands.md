@@ -66,6 +66,15 @@ configuration now refuses, one merge away from undoing it. A branch that
 is only waiting - an age, a window, an approval - keeps its request; one
 carrying somebody else's commits is left to them, with a warning.
 
+A security request whose pipeline failed is rebuilt on the default branch
+once the default branch has moved past the request's base, even where
+`rebaseWhen: conflicted` would keep it - at most once per default-branch
+commit (`rebaseFailedSecurity`, on by default; see
+[configuration.md](configuration.md#pinups-own-keys)). The summary prints
+one `failed-security rebuilt|kept <branch> !<iid>: <reason>` line per
+security request it judged and a `failed security requests: N judged, M
+rebuilt onto the default branch` count.
+
 ## print-config
 
 Print the resolved configuration.

@@ -74,6 +74,8 @@ type fakeMR struct {
 	// ids of its commits, in the order of commitAuthors ("c" past the end).
 	authorID   int
 	commitSHAs []string
+	// baseSHA is diff_refs.base_sha; none while empty.
+	baseSHA string
 }
 
 // fakeNote is one note on a merge request; system notes are GitLab's own
@@ -469,6 +471,9 @@ func (s *gitlabServer) serveOneMergeRequest(w http.ResponseWriter, r *http.Reque
 				doc["head_pipeline"] = map[string]any{"id": 1, "status": mr.pipelineStatus, "sha": mr.pipelineSHA}
 			} else {
 				doc["head_pipeline"] = nil
+			}
+			if mr.baseSHA != "" {
+				doc["diff_refs"] = map[string]any{"base_sha": mr.baseSHA, "head_sha": mr.sha, "start_sha": mr.baseSHA}
 			}
 			if mr.automerge {
 				id := cmp.Or(mr.armedBy, 322)

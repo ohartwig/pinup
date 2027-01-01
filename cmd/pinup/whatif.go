@@ -588,7 +588,8 @@ func (r *whatifRun) configure() error {
 	}
 	plan.Limits = model.Limits{PRHourlyLimit: intOf(resolved.Raw["prHourlyLimit"]), PRConcurrentLimit: intOf(resolved.Raw["prConcurrentLimit"]),
 		PRConcurrentLimitIgnoreLabels: stringsOf(resolved.Raw["prConcurrentLimitIgnoreLabels"]),
-		RebaseWhen:                    rebaseWhenOf(resolved.Raw["rebaseWhen"])}
+		RebaseWhen:                    rebaseWhenOf(resolved.Raw["rebaseWhen"]),
+		NoRebaseFailedSecurity:        isFalse(resolved.Raw["rebaseFailedSecurity"])}
 	plan.Branching = model.Branching{Prefix: stringOf(resolved.Raw["branchPrefix"]), PrefixOld: stringOf(resolved.Raw["branchPrefixOld"])}
 	if plan.Branching.PrefixOld == plan.Branching.Prefix {
 		plan.Branching.PrefixOld = ""
@@ -1895,6 +1896,12 @@ func rebaseWhenOf(v any) string {
 		return s
 	}
 	return ""
+}
+
+// isFalse is whether a value is the JSON literal false; unset is not.
+func isFalse(v any) bool {
+	b, ok := v.(bool)
+	return ok && !b
 }
 
 func intOf(v any) int {

@@ -41,26 +41,41 @@ func (p *Platform) OpenLabelled(ctx context.Context, label string) ([]publish.Me
 // HeadPipeline reads the request itself; the list endpoints do not carry
 // head_pipeline.
 func (p *Platform) HeadPipeline(ctx context.Context, project string, iid int) (string, string, error) {
+	st, err := p.RebaseState(ctx, project, iid)
+	return st.PipelineStatus, st.PipelineSHA, err
+}
+
+// RebaseState reads GET /merge_requests/:iid once: head_pipeline and
+// diff_refs.base_sha, the base commit the request's diff was taken
+// against. Neither is in the list endpoints.
+func (p *Platform) RebaseState(ctx context.Context, project string, iid int) (publish.RebaseState, error) {
 	resp, err := p.do(ctx, http.MethodGet, p.mrURL(project, iid), nil)
 	if err != nil {
-		return "", "", err
+		return publish.RebaseState{}, err
 	}
 	if err := classify(resp, project); err != nil {
-		return "", "", err
+		return publish.RebaseState{}, err
 	}
 	var doc struct {
 		HeadPipeline *struct {
 			Status string `json:"status"`
 			SHA    string `json:"sha"`
 		} `json:"head_pipeline"`
+		DiffRefs *struct {
+			BaseSHA string `json:"base_sha"`
+		} `json:"diff_refs"`
 	}
 	if err := json.Unmarshal(resp.body, &doc); err != nil {
-		return "", "", fmt.Errorf("gitlab: decode %q !%d: %w", project, iid, err)
+		return publish.RebaseState{}, fmt.Errorf("gitlab: decode %q !%d: %w", project, iid, err)
 	}
-	if doc.HeadPipeline == nil {
-		return "", "", nil
+	var st publish.RebaseState
+	if doc.HeadPipeline != nil {
+		st.PipelineStatus, st.PipelineSHA = doc.HeadPipeline.Status, doc.HeadPipeline.SHA
 	}
-	return doc.HeadPipeline.Status, doc.HeadPipeline.SHA, nil
+	if doc.DiffRefs != nil {
+		st.BaseSHA = doc.DiffRefs.BaseSHA
+	}
+	return st, nil
 }
 
 // CommitAuthors walks GET /merge_requests/:iid/commits.

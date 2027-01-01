@@ -84,6 +84,13 @@ type Options struct {
 	// finished. A conflict, a changed edit or the dashboard's rebase box
 	// pushes either way.
 	RebaseWhen string
+	// RebaseFailedSecurity rebuilds a security request the run would keep
+	// (RebaseWhen "conflicted", or a busy pipeline) once its pipeline
+	// failed and the default branch moved past its base - at most once per
+	// default-branch commit, and only a request that is the bot's alone
+	// (redrebase.go). The configuration's rebaseFailedSecurity, on unless
+	// set to false. Needs a platform that is a publish.RebaseReader.
+	RebaseFailedSecurity bool
 	// LockedVersions reads a lock file's pinned versions by package name;
 	// the runner reads a security refresh's lock back with it (unlifted).
 	// wire supplies the managers' readers - the runner knows none - and
@@ -116,6 +123,11 @@ type Outcome struct {
 	MRIID   int
 	SHA     string
 	Message string
+	// RedRebase is the decision on a security request the run would have
+	// kept, when RebaseFailedSecurity judged it: why it was rebuilt or
+	// not. RedRebased says it was rebuilt and pushed.
+	RedRebase  string
+	RedRebased bool
 }
 
 // Execute runs the plan's branches. It returns one outcome per branch and
@@ -139,6 +151,11 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 
 	o.warn = func(w model.Warning) { plan.Warnings = append(plan.Warnings, w) }
 	var outcomes []Outcome
+	var red *redRebaser
+	if o.RebaseFailedSecurity {
+		reader, _ := o.Platform.(publish.RebaseReader)
+		red = &redRebaser{reader: reader, repo: o.Repo, project: o.Project.Path, base: o.Remote + "/" + o.Base, prefixes: plan.Branching.Prefixes()}
+	}
 	created := 0
 	openNow := 0
 	if o.ConcurrentLimit > 0 {
@@ -250,6 +267,22 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		// four 24-job pipelines per bump, and pinup/runner ~1,200 pipelines a
 		// day, while the GitLab server sat at 99 % CPU.
 		keep := hasMR && !mr.Conflict && (mr.PipelineBusy || o.RebaseWhen == "conflicted")
+		// A kept security request whose pipeline failed is rebuilt after
+		// all once the default branch moved past its base, once per
+		// default-branch commit (redrebase.go). The commit it went onto is
+		// kept in the description either way.
+		var redSaid redDecision
+		judged := false
+		if hasMR {
+			redSaid.Onto = rebasedOnto(mr.Description)
+		}
+		if red != nil && keep && security && !o.Rebase[b.Name] {
+			judged = true
+			redSaid = red.decide(ctx, mr)
+			if redSaid.Rebase {
+				keep = false
+			}
+		}
 		planned := *b
 		sha, pushed, err := pushBranch(ctx, o, b, keep)
 		if dropped, ok := errors.AsType[*scopeUnchanged](err); ok {
@@ -284,6 +317,12 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 			})
 			outcomes = append(outcomes, Outcome{Branch: b.Name, Action: "unchanged", Message: "nothing to refresh"})
 			continue
+		}
+		if redSaid.Rebase && !pushed {
+			// Decided, and the rebuilt tree was what the branch held:
+			// nothing went onto the default branch, so nothing is recorded.
+			redSaid.Rebase, redSaid.Onto = false, rebasedOnto(mr.Description)
+			redSaid.Reason += "; the rebuild pushed nothing"
 		}
 		footer := o.Footer
 		automerge := b.Automerge
@@ -354,7 +393,7 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 		// the window the merge waits for, which the watch judges again.
 		req := publish.Request{
 			SourceBranch: b.Name, TargetBranch: o.Base, Title: b.Title,
-			Description: withAutomergeMarker(description(b, plan.Updates, footer), automerge, direct, b.MergeWindow, delay),
+			Description: withAutomergeMarker(withRebasedMarker(description(b, plan.Updates, footer), redSaid.Onto), automerge, direct, b.MergeWindow, delay),
 			Labels:      union(o.Labels, b.Labels),
 			Automerge:   arm, AutomergeDirect: direct,
 			RemoveSourceBranch: true,
@@ -434,6 +473,9 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 			// re-create nothing.
 			plan.Warnings = append(plan.Warnings, model.Warning{Stage: "publish", Msg: fmt.Sprintf("%s: %s", b.Name, mr.AutomergeRefused)})
 			out.Message = strings.TrimSpace(out.Message + " " + mr.AutomergeRefused)
+		}
+		if judged {
+			out.RedRebase, out.RedRebased = redSaid.Reason, redSaid.Rebase && pushed
 		}
 		b.Existing = &model.ExistingBranch{Name: b.Name, SHA: sha, MRIID: mr.IID, MRState: mr.State}
 		outcomes = append(outcomes, out)
