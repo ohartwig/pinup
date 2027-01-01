@@ -991,6 +991,19 @@ func summarise(out, errw io.Writer, path string, plan *model.Plan, outcomes []ru
 	if judged > 0 {
 		fmt.Fprintf(out, "  failed security requests: %d judged, %d rebuilt onto the default branch\n", judged, rebuilt)
 	}
+	// Every branch left alone for somebody else's commits, by project and
+	// author: a warning, not a failure, and greppable in the job log.
+	foreign := 0
+	for _, o := range outcomes {
+		if len(o.Foreign) == 0 {
+			continue
+		}
+		foreign++
+		fmt.Fprintf(out, "  foreign-commits kept %s %s !%d: %s\n", path, o.Branch, o.MRIID, strings.Join(o.Foreign, ", "))
+	}
+	if foreign > 0 {
+		fmt.Fprintf(out, "  foreign commits: %d branch(es) left to their authors, not failed\n", foreign)
+	}
 	for _, w := range plan.Warnings {
 		if w.Stage == "publish" || w.Stage == "apply" || w.Stage == "cache" {
 			fmt.Fprintf(errw, "warning: %s: %s\n", w.Stage, w.Msg)

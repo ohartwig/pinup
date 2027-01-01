@@ -128,6 +128,19 @@ type Outcome struct {
 	// not. RedRebased says it was rebuilt and pushed.
 	RedRebase  string
 	RedRebased bool
+	// Foreign names the authors of the commits on a branch the run left
+	// alone because they are not the bot's: Action is "held", not
+	// "failed".
+	Foreign []string
+}
+
+// foreignCommits is what pushBranch returns for a branch that carries
+// somebody else's commits: not a failure, nothing is pushed, and Execute
+// holds the branch with BlockForeignCommits.
+type foreignCommits struct{ authors []string }
+
+func (f *foreignCommits) Error() string {
+	return fmt.Sprintf("branch carries commits by %s; leaving it to them", strings.Join(f.authors, ", "))
 }
 
 // Execute runs the plan's branches. It returns one outcome per branch and
@@ -294,6 +307,23 @@ func Execute(ctx context.Context, plan *model.Plan, o Options) ([]Outcome, error
 				Reason: model.BlockScopeUnchanged, Org: dropOrigin(b), Note: dropped.note,
 			})
 			outcomes = append(outcomes, Outcome{Branch: b.Name, Action: "held", MRIID: mr.IID, Message: "scope unchanged: " + dropped.note})
+			continue
+		}
+		if left, ok := errors.AsType[*foreignCommits](err); ok {
+			// Somebody else committed to the branch: it is theirs now and
+			// is not rebuilt. A warning, not a failure - the run, the
+			// project and the job go on (pinup/runner, devops partition,
+			// 2027-01-01: an agent's fix on a pinup branch failed the
+			// project, and with it all three attempts of the partition).
+			// The plan counts it, so it can be alerted on apart from
+			// failures; the summary names it.
+			plan.Warnings = append(plan.Warnings, model.Warning{Stage: "publish", Msg: fmt.Sprintf("%s: %s", b.Name, left.Error())})
+			hold(plan, b, model.Block{
+				Reason: model.BlockForeignCommits, Org: model.Origin{Source: "platform", Rule: model.NoRule},
+				Note: left.Error(),
+			})
+			plan.Stats.BranchesForeignCommits++
+			outcomes = append(outcomes, Outcome{Branch: b.Name, Action: "held", MRIID: mr.IID, Message: "foreign commits: " + strings.Join(left.authors, ", "), Foreign: left.authors})
 			continue
 		}
 		if err != nil {
@@ -858,7 +888,7 @@ func pushBranch(ctx context.Context, o Options, b *model.Branch, keep bool) (str
 			return "", false, err
 		}
 		if len(foreign) > 0 {
-			return "", false, fmt.Errorf("branch carries commits by %s; leaving it to them", strings.Join(foreign, ", "))
+			return "", false, &foreignCommits{authors: foreign}
 		}
 	}
 	if err := o.Repo.Recreate(ctx, b.Name, base); err != nil {

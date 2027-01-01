@@ -33,7 +33,7 @@ path. `schemaVersion` is 1; the fields below are the ones a reader acts on.
 | `branches` | the branches the updates compose into |
 | `warnings` | what could not be done and why, by stage |
 | `unmanaged` | with `--coverage` only: pinned versions nothing updates, `{file, line, value}` |
-| `stats` | counts and timings |
+| `stats` | counts and timings; after a `run`, `branchesForeignCommits` counts the branches left alone for somebody else's commits (absent when none) |
 
 ## deps
 
@@ -126,7 +126,9 @@ cache's first-seen record), `securityFix` with the advisory, and:
   it), `taskRefused`, `nothingToRefresh`, `scopeUnchanged` (the
   branch's `postUpgradeTasks` set `dropWhenUnchanged` and changed nothing
   inside their `fileFilters`; the note names the commands and the scope),
-  `publishFailed`, `closedByHand`
+  `publishFailed`, `foreignCommits` (the branch carries commits by
+  somebody other than the bot; it is left to them, not rebuilt, and the
+  note names the authors - a warning, not a failure), `closedByHand`
   (the newest request on the branch was closed by a person without
   merging and carried exactly these edits; a changed update opens again).
   `narrowedRun` concerns a group branch in a run narrowed to one
