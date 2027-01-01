@@ -48,7 +48,7 @@ func TestABranchWithForeignCommitsIsAWarningNotAFailure(t *testing.T) {
 			mustGit(t, filepath.Dir(repo.Dir), "clone", "--quiet", "--branch", "renovate/alpine-3.x", remote, theirs)
 			os.WriteFile(filepath.Join(theirs, "NOTE"), []byte("fix\n"), 0o644)
 			mustGit(t, theirs, "add", "NOTE")
-			mustGit(t, theirs, "-c", "user.name=Agent", "-c", "user.email=agent@example.invalid", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fix: theirs")
+			mustGit(t, theirs, "-c", "commit.gpgsign=false", "commit", "--quiet", "--author=Agent <agent@example.invalid>", "-m", "fix: theirs")
 			mustGit(t, theirs, "push", "--quiet", remote, "renovate/alpine-3.x")
 			head := func() string {
 				cmd := exec.Command("git", "ls-remote", remote, "refs/heads/renovate/alpine-3.x")

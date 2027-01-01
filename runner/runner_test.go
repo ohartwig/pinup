@@ -407,7 +407,7 @@ func TestAFailingBranchDoesNotStopTheOthers(t *testing.T) {
 }
 
 // A branch somebody committed to is theirs: the run neither rebuilds it
-// nor touches its merge request, and says whose it is.
+// nor touches its merge request, and says whose it is - held, not failed.
 func TestABranchWithForeignCommitsIsLeftAlone(t *testing.T) {
 	remote, repo := fixture(t)
 	pf := &platformfake.Platform{}
@@ -429,7 +429,7 @@ func TestABranchWithForeignCommitsIsLeftAlone(t *testing.T) {
 	repo2.Env = testEnv
 	p2 := plan(p.Branches[0])
 	outs, _ := Execute(ctx, p2, options(repo2, pf))
-	if outs[0].Action != "failed" || !strings.Contains(outs[0].Message, "fixture@example.invalid") {
+	if outs[0].Action != "held" || !strings.Contains(outs[0].Message, "fixture@example.invalid") {
 		t.Fatalf("outcome %+v", outs[0])
 	}
 	if got, _, _ := repo2.RemoteBranch(ctx, "origin", "renovate/alpine-3.x"); got != theirs {
