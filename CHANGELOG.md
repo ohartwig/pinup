@@ -1,3 +1,13 @@
+## [0.78.1](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.78.0...v0.78.1) (2027-01-01)
+
+### :bug: Fixes
+
+* **arm-watch:** arm only requests the bot opened, from its branch, signed by its key ([9f1258c](https://git.ole-hartwig.eu/pinup/pinup/commit/9f1258ca0a208b84905794c8927e3af980fae0db))
+
+### :repeat: Continuous Integrations
+
+* **deps:** update registry.ole-hartwig.eu/devops/images/pinup:0 docker digest to 92846e8 ([283f86b](https://git.ole-hartwig.eu/pinup/pinup/commit/283f86b5acd166bb0cb926666019d946566803c1))
+
 ## [0.78.0](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.77.0...v0.78.0) (2026-12-31)
 
 ### :sparkles: Features
