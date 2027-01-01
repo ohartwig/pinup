@@ -178,8 +178,11 @@ func TestTheRebuildMarkerIsReadBackAndCannotBeForged(t *testing.T) {
 	if got := prefixOf("renovate/x", []string{"pinup/", "renovate/"}); got != "renovate/" {
 		t.Errorf("prefixOf = %q", got)
 	}
-	if got := prefixOf("feature/x", []string{"pinup/"}); got != "" {
-		t.Errorf("prefixOf outside = %q", got)
+	if got := prefixOf("feature/x", []string{"pinup/", "renovate/"}); got != "pinup/" {
+		t.Errorf("prefixOf outside = %q, want the current prefix", got)
+	}
+	if got := prefixOf("feature/x", nil); got != "" {
+		t.Errorf("prefixOf without prefixes = %q", got)
 	}
 }
 

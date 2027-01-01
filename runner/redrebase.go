@@ -153,13 +153,17 @@ func (r *redRebaser) decide(ctx context.Context, mr publish.MergeRequest) redDec
 	return redDecision{Rebase: true, Onto: main, Reason: fmt.Sprintf("pipeline failed on base %s; rebuilt onto %s %s", short(st.BaseSHA), r.base, short(main))}
 }
 
-// prefixOf is the prefix among prefixes the branch is under; empty when
-// none, which refuses the request.
+// prefixOf is the prefix among prefixes the branch is under, or the
+// current one - the first - when it is under none, so the refusal names
+// it; empty only when there is no prefix at all, which refuses too.
 func prefixOf(branch string, prefixes []string) string {
 	for _, p := range prefixes {
-		if strings.HasPrefix(branch, p) {
+		if p != "" && strings.HasPrefix(branch, p) {
 			return p
 		}
+	}
+	if len(prefixes) > 0 {
+		return prefixes[0]
 	}
 	return ""
 }
