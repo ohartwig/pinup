@@ -167,3 +167,59 @@ func TestMergeObjectsCombineAcrossLayers(t *testing.T) {
 		}
 	}
 }
+
+// MergeObject is what a packageRule's object option does to the one it
+// applies over (Renovate's mergeChildConfig): keys the rule sets win one by
+// one, keys it leaves out stay, addLabels appends, labels replaces, a
+// nested merge option merges and any other nested object replaces.
+func TestMergeObjectCombinesByTheTables(t *testing.T) {
+	runner := func() map[string]any {
+		return map[string]any{
+			"labels": []any{"security"}, "schedule": []any{"at any time"}, "automerge": true,
+			"minimumReleaseAge": nil, "addLabels": []any{"a"},
+			"prBodyDefinitions": map[string]any{"Age": "a", "Package": "p"},
+			"postUpgradeTasks":  map[string]any{"commands": []any{"make"}, "fileFilters": []any{"go.sum"}},
+		}
+	}
+	for _, tc := range []struct {
+		name string
+		add  map[string]any
+		want map[string]any
+	}{
+		{"one scalar", map[string]any{"automerge": false},
+			map[string]any{"automerge": false}},
+		{"a key the base lacks", map[string]any{"groupName": "g", "groupSlug": "g"},
+			map[string]any{"groupName": "g", "groupSlug": "g"}},
+		{"labels replace", map[string]any{"labels": []any{"own"}},
+			map[string]any{"labels": []any{"own"}}},
+		{"an empty labels list replaces", map[string]any{"labels": []any{}},
+			map[string]any{"labels": []any{}}},
+		{"addLabels append", map[string]any{"addLabels": []any{"b"}},
+			map[string]any{"addLabels": []any{"a", "b"}}},
+		{"null replaces", map[string]any{"schedule": nil},
+			map[string]any{"schedule": nil}},
+		{"a nested merge option merges", map[string]any{"prBodyDefinitions": map[string]any{"Package": "linked"}},
+			map[string]any{"prBodyDefinitions": map[string]any{"Age": "a", "Package": "linked"}}},
+		{"any other nested object replaces", map[string]any{"postUpgradeTasks": map[string]any{"commands": []any{"own"}}},
+			map[string]any{"postUpgradeTasks": map[string]any{"commands": []any{"own"}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := runner()
+			got := MergeObject(base, tc.add)
+			want := runner()
+			for k, v := range tc.want {
+				want[k] = v
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("MergeObject = %v\nwant %v", got, want)
+			}
+			if !reflect.DeepEqual(base, runner()) {
+				t.Errorf("the base was written through: %v", base)
+			}
+		})
+	}
+	// addLabels over a base without any is the rule's list alone.
+	if got := MergeObject(map[string]any{}, map[string]any{"addLabels": []any{"b"}}); !reflect.DeepEqual(got, map[string]any{"addLabels": []any{"b"}}) {
+		t.Errorf("addLabels over nothing = %v", got)
+	}
+}

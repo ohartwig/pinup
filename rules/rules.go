@@ -14,7 +14,8 @@
 // Semantics are Renovate's, checked against testdata/<root>/.../rules:
 // every rule is tried in array order; a rule applies when every matcher it
 // carries matches; applying merges the rule's non-matcher keys over the
-// configuration, arrays and objects replacing, description appending.
+// configuration, arrays and objects replacing, description appending,
+// prBodyDefinitions and vulnerabilityAlerts merging key by key.
 // enabled:false sets skipReason "package-rules"; a later enabled:true clears
 // it. Nothing here consults the network or the clock.
 package rules
@@ -24,6 +25,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/ohartwig/pinup/config/preset"
 	"github.com/ohartwig/pinup/glob"
 	"github.com/ohartwig/pinup/model"
 	"github.com/ohartwig/pinup/versioning"
@@ -407,11 +409,26 @@ func (e *Engine) Apply(base map[string]any, s Subject) Resolution {
 				// - a rule adding .Package for golang.org/x/ leaves the
 				// other twelve columns in place - and it merges key by
 				// key into a copy, so the base is never written through.
-				if add, ok := v.(map[string]any); ok && mergedObjectKeys[k] {
+				//
+				// vulnerabilityAlerts merges as well, by Renovate's
+				// mergeChildConfig (preset.MergeObject): a rule's
+				// vulnerabilityAlerts: {automerge: false} changes that
+				// key and keeps the labels, schedule and soak the runner
+				// set. Through 0.79.2 it replaced the object, and the
+				// security fixes of such a rule lost the security label
+				// (devops/rpm-packages, php86 extensions).
+				if add, ok := v.(map[string]any); ok {
 					if existing, ok := cfg[k].(map[string]any); ok {
-						cfg[k] = mergeObjects(existing, add)
-						res.Wrote[k] = append(res.Wrote[k], r.Index)
-						continue
+						switch {
+						case mergedObjectKeys[k]:
+							cfg[k] = mergeObjects(existing, add)
+							res.Wrote[k] = append(res.Wrote[k], r.Index)
+							continue
+						case childMergedKeys[k]:
+							cfg[k] = preset.MergeObject(existing, add)
+							res.Wrote[k] = append(res.Wrote[k], r.Index)
+							continue
+						}
 					}
 				}
 				cfg[k] = v
@@ -428,6 +445,13 @@ func (e *Engine) Apply(base map[string]any, s Subject) Resolution {
 // rules set; a key not exercised there replaces, the behaviour every
 // other measured object shows.
 var mergedObjectKeys = map[string]bool{"prBodyDefinitions": true}
+
+// childMergedKeys are the object-valued keys a rule merges into by the
+// preset tables - Renovate's mergeChildConfig, where vulnerabilityAlerts
+// is a mergeable option: addLabels inside it appends, labels replaces.
+// No rule the vectors carry sets it, so this is read off Renovate's
+// source and the option table (config/preset/mergeable.go), not measured.
+var childMergedKeys = map[string]bool{"vulnerabilityAlerts": true}
 
 // mergeObjects returns a new object holding base's keys overlaid with add's,
 // nested objects merged the same way, arrays and scalars replaced.
