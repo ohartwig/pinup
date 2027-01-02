@@ -450,7 +450,7 @@ test:sandbox:toolchain:
 # no patch version here for pinup to raise.
 test:sandbox:image:
   extends: .test:sandbox
-  image: registry.ole-hartwig.eu/devops/images/pinup:0@sha256:92846e8b6a379a75e78465469f92f960a1ca916e7e1fbec8360bef07ccefc4c3
+  image: registry.ole-hartwig.eu/devops/images/pinup:0@sha256:df86abbbd6b9bef9ded4abce39f47062ecaf9d80b38f9125562dee6be50412ee
 
 # --------------------------------------------------------------------------- #
 # Build - four platforms from one arm64 runner, nothing needs CGO
