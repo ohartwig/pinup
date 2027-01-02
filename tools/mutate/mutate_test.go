@@ -499,6 +499,13 @@ var mutators = []mutator{
 		"\tcase st.PipelineStatus != \"failed\":", "\tcase false && st.PipelineStatus != \"failed\":", []string{"./runner/"}, false, ""},
 	{148, "redrebase", "a request with a commit not signed by the bot is rebuilt", "runner/redrebase.go",
 		"\tif why := notBotSigned(sigs, *r.bot); why != \"\" {", "\tif why := notBotSigned(sigs, *r.bot); false && why != \"\" {", []string{"./runner/"}, false, ""},
+	// A rule's vulnerabilityAlerts merges into the inherited one
+	// (devops/rpm-packages, php86 extensions: the security fixes lost the
+	// security label when the rule's object replaced the runner's).
+	{149, "config", "a rule's vulnerabilityAlerts replaces the inherited object", "rules/rules.go",
+		"\t\t\t\t\t\tcase childMergedKeys[k]:", "\t\t\t\t\t\tcase false && childMergedKeys[k]:", []string{"./rules/"}, false, ""},
+	{150, "config", "addLabels inside a rule's object replaces instead of appending", "config/preset/mergeable.go",
+		"isList && existing != nil && concatKeys[k] {", "isList && existing != nil && concatKeys[k] && false {", []string{"./config/preset/"}, false, ""},
 }
 
 func TestMutatorTableIsWellFormed(t *testing.T) {

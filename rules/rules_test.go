@@ -5,6 +5,7 @@ package rules
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -259,5 +260,66 @@ func TestMatchEffectiveFiresOnlyOnALabel(t *testing.T) {
 	s.Effective = "breaking-values"
 	if res := e.Apply(base, s); len(res.Matched) != 0 {
 		t.Errorf("breaking-values is not in the list: %v", res.Matched)
+	}
+}
+
+// A rule's vulnerabilityAlerts merges into the one it applies over, key by
+// key (Renovate's mergeChildConfig), instead of replacing it: a rule that
+// turns the security automerge off, or groups the fixes, keeps the labels,
+// schedule and soak the runner set. Through 0.79.2 it replaced the object,
+// and devops/rpm-packages' php86 security fixes lost the security label.
+func TestARuleMergesIntoVulnerabilityAlerts(t *testing.T) {
+	inherited := func() map[string]any {
+		return map[string]any{
+			"enabled": true, "labels": []any{"pinup", "security"}, "schedule": []any{"at any time"},
+			"minimumReleaseAge": nil, "automerge": true, "automergeMajor": true, "addLabels": []any{"a"},
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		rules []map[string]any
+		want  map[string]any // the keys that differ from inherited
+	}{
+		{"automerge off", []map[string]any{{"vulnerabilityAlerts": map[string]any{"automerge": false}}},
+			map[string]any{"automerge": false}},
+		{"group only", []map[string]any{{"vulnerabilityAlerts": map[string]any{"groupName": "g", "groupSlug": "g"}}},
+			map[string]any{"groupName": "g", "groupSlug": "g"}},
+		{"labels replace, addLabels append", []map[string]any{{"vulnerabilityAlerts": map[string]any{"labels": []any{"own"}, "addLabels": []any{"b"}}}},
+			map[string]any{"labels": []any{"own"}, "addLabels": []any{"a", "b"}}},
+		{"two rules, the later wins per key", []map[string]any{
+			{"vulnerabilityAlerts": map[string]any{"automerge": false, "groupName": "g"}},
+			{"vulnerabilityAlerts": map[string]any{"automerge": true}},
+		}, map[string]any{"automerge": true, "groupName": "g"}},
+		{"enabled false", []map[string]any{{"vulnerabilityAlerts": map[string]any{"enabled": false}}},
+			map[string]any{"enabled": false}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			base := map[string]any{"vulnerabilityAlerts": inherited(), "packageRules": []any{}}
+			rs := make([]map[string]any, 0, len(tc.rules))
+			for _, r := range tc.rules {
+				r["matchPackageNames"] = []any{"*"}
+				rs = append(rs, r)
+			}
+			res := rulesOf(t, rs...).Apply(base, Subject{PackageName: "a"})
+			want := inherited()
+			for k, v := range tc.want {
+				want[k] = v
+			}
+			if got := res.Config["vulnerabilityAlerts"]; !reflect.DeepEqual(got, want) {
+				t.Errorf("vulnerabilityAlerts = %v\nwant %v", got, want)
+			}
+			if !reflect.DeepEqual(base["vulnerabilityAlerts"], inherited()) {
+				t.Error("the base's vulnerabilityAlerts was written through")
+			}
+			if len(res.Wrote["vulnerabilityAlerts"]) != len(tc.rules) {
+				t.Errorf("Wrote[vulnerabilityAlerts] = %v, want every rule", res.Wrote["vulnerabilityAlerts"])
+			}
+		})
+	}
+	// Nothing inherited: the rule's object is the whole of it.
+	res := rulesOf(t, map[string]any{"matchPackageNames": []any{"*"}, "vulnerabilityAlerts": map[string]any{"automerge": false}}).
+		Apply(map[string]any{}, Subject{PackageName: "a"})
+	if got := res.Config["vulnerabilityAlerts"]; !reflect.DeepEqual(got, map[string]any{"automerge": false}) {
+		t.Errorf("vulnerabilityAlerts over nothing = %v", got)
 	}
 }

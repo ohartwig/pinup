@@ -3,6 +3,8 @@
 
 package preset
 
+import "maps"
+
 // How a key combines when a later layer - a preset listed later, or the
 // configuration's own keys - sets it again. Measured, not designed: the
 // tables are what the pinned container does for every option of its own
@@ -75,4 +77,33 @@ var mergeKeys = map[string]bool{
 	"terragrunt": true, "terragrunt-version": true, "tflint-plugin": true, "travis": true,
 	"typst": true, "unity3d": true, "variables": true, "velaci": true, "vendir": true,
 	"vulnerabilityAlerts": true, "woodpecker": true, "xcodegen": true,
+}
+
+// MergeObject combines add over base as Renovate's mergeChildConfig does
+// when a packageRule sets an object option over the configuration it
+// applies to: key by key, each key by the tables above. So inside
+// vulnerabilityAlerts addLabels appends, labels and schedule replace, a
+// nested object that is itself a mergeKeys option merges again and any
+// other nested object replaces. A key add does not set keeps base's value;
+// a null in add replaces (a rule's minimumReleaseAge: null is "no soak"),
+// and so does an empty list outside concatKeys, as in Renovate. Neither
+// input is modified.
+func MergeObject(base, add map[string]any) map[string]any {
+	out := make(map[string]any, len(base)+len(add))
+	maps.Copy(out, base)
+	for k, v := range add {
+		existing := out[k]
+		if _, isList := v.([]any); isList && existing != nil && concatKeys[k] {
+			out[k] = concat(existing, v)
+			continue
+		}
+		sub, subOK := v.(map[string]any)
+		have, haveOK := existing.(map[string]any)
+		if subOK && haveOK && mergeKeys[k] {
+			out[k] = MergeObject(have, sub)
+			continue
+		}
+		out[k] = v
+	}
+	return out
 }

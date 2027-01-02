@@ -93,7 +93,22 @@ The semantics are Renovate's, measured against it:
   combined; every other object a later layer set replaced the earlier one
   whole;
 - `packageRules` apply in array order;
-  for a dependency every matching rule applies, later rules winning per key;
+  for a dependency every matching rule applies, later rules winning per key.
+  What a rule sets replaces the value it applies over, with two exceptions
+  that merge key by key: `prBodyDefinitions`, and `vulnerabilityAlerts`,
+  which combines as Renovate's `mergeChildConfig` combines it - the keys
+  the rule sets win one by one, the keys it leaves out stay as the runner
+  and the file set them, and inside it `addLabels` appends while `labels`
+  and `schedule` replace, as between layers above. A rule with
+  `vulnerabilityAlerts: {automerge: false}` therefore keeps the security
+  label, the schedule, the absent soak, the `[SECURITY]` suffix and the
+  fix's own branch (`groupName: null`); to keep its security fixes in the
+  rule's group it names the group inside `vulnerabilityAlerts` too.
+  Through 0.79.2 a rule's `vulnerabilityAlerts` replaced the inherited
+  object whole: the security fixes of such a rule lost the security label
+  and took the routine schedule, soak and group (devops/rpm-packages, the
+  php86 extensions), and a rule that needed one key changed repeated the
+  runner's whole object;
 - rules run twice, as in Renovate: once per dependency before lookup,
   where they can disable it or change its versioning and registries, and
   once per update, where `matchUpdateTypes` (and `matchEffective`) are
