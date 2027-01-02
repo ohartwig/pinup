@@ -1,3 +1,13 @@
+## [0.79.3](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.79.2...v0.79.3) (2027-01-02)
+
+### :bug: Fixes
+
+* **rules:** merge a rule's vulnerabilityAlerts into the inherited object ([7764335](https://git.ole-hartwig.eu/pinup/pinup/commit/7764335ee9afa31aaf7b5026e4bdbcafdaa09344))
+
+### :white_check_mark: Tests
+
+* **cmd:** read the security suffix of a lower-cased title ([afa7c0a](https://git.ole-hartwig.eu/pinup/pinup/commit/afa7c0aab4b9c6ac93132492dd8f3ea11e804756))
+
 ## [0.79.2](https://git.ole-hartwig.eu/pinup/pinup/compare/v0.79.1...v0.79.2) (2027-01-01)
 
 ### :bug: Fixes
