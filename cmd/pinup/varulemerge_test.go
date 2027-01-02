@@ -88,7 +88,8 @@ func TestARuleVulnerabilityAlertsKeepsTheInheritedKeys(t *testing.T) {
 			if strings.Contains(fix.Name, "vuln-extensions") {
 				t.Errorf("branch %q: the fix joined the rule's routine group; vulnerabilityAlerts' groupName null takes it out", fix.Name)
 			}
-			if !strings.Contains(fix.Title, "[SECURITY]") {
+			// Titles are lower-cased: the suffix reads "[security]".
+			if !strings.HasSuffix(fix.Title, " [security]") {
 				t.Errorf("title %q, want the inherited [SECURITY] suffix", fix.Title)
 			}
 		})
